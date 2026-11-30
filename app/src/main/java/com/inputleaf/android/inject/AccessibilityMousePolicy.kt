@@ -70,7 +70,6 @@ internal object AccessibilityKeyPolicy {
             !win -> null
             key == 'n'.code || key == 'N'.code -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
             key == 'a'.code || key == 'A'.code -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
-            key == 'l'.code || key == 'L'.code -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
             // Windows' snipping shortcut; X11 sends the shifted 'S'.
             (key == 's'.code || key == 'S'.code) && shift -> AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
             else -> null

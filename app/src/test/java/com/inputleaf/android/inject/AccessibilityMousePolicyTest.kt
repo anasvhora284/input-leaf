@@ -80,7 +80,8 @@ class AccessibilityMousePolicyTest {
         for (win in listOf(KeyMapUtils.PROTOCOL_MASK_SUPER, KeyMapUtils.PROTOCOL_MASK_META)) {
             assertThat(action('n'.code, win)).isEqualTo(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             assertThat(action('A'.code, win)).isEqualTo(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
-            assertThat(action('l'.code, win)).isEqualTo(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+            // The PC locks itself on Win+L, so the phone doesn't also lock (#86).
+            assertThat(action('l'.code, win)).isNull()
             val shift = KeyMapUtils.PROTOCOL_MASK_SHIFT
             assertThat(action('S'.code, win or shift)).isEqualTo(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
             assertThat(action('s'.code, win)).isNull()

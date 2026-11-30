@@ -75,7 +75,7 @@ object UpdateService {
                 "Shizuku and root: the mouse lands where your PC puts it, slow or fast, with Android's pointer acceleration on, and enters at the edge instead of the middle of the screen.",
                 "Shizuku and root: new setting to keep the mouse and keyboard attached while connected, so apps no longer reload each time the pointer enters or leaves the phone.",
                 "Clipboard: images copied on the PC can be pasted on the phone.",
-                "Accessibility mode: PC shortcuts work. Alt+Tab opens Recents, Print Screen and Win+Shift+S take a screenshot, Win+N opens notifications, Win+A Quick Settings, and Win+L locks the phone.",
+                "Accessibility mode: PC shortcuts work. Alt+Tab opens Recents, Print Screen and Win+Shift+S take a screenshot, Win+N opens notifications, and Win+A opens Quick Settings.",
                 "Settings → Share debug logs sends the app's recent logs for a bug report. They never include what you type.",
                 "Fixed Shizuku sometimes crashing and dropping the session while connecting.",
                 "Games that capture the mouse: with Deskflow's \"relative mouse moves\" on and the cursor locked to the phone (Scroll Lock), movement is passed straight through, so the camera keeps turning past the screen edge.",
