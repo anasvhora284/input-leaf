@@ -70,7 +70,7 @@ object UpdateService {
     private val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.4.7",
-            versionCode = 18,
+            versionCode = 19,
             highlights = listOf(
                 "Shizuku and root: the mouse lands where your PC puts it, slow or fast, with Android's pointer acceleration on, and enters at the edge instead of the middle of the screen.",
                 "Shizuku and root: new setting to keep the mouse and keyboard attached while connected, so apps no longer reload each time the pointer enters or leaves the phone.",
