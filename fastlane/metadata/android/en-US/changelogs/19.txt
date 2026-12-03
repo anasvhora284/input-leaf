@@ -1,0 +1,8 @@
+• Shizuku and root: the mouse lands where your PC puts it, slow or fast, and enters at the edge
+• Shizuku and root: keep the mouse and keyboard attached while connected (setting)
+• Games that capture the mouse work with Deskflow's relative mouse moves and Scroll Lock
+• Connection stays up after you swipe Input Leaf away from Recents
+• Clipboard: images copied on the PC can be pasted on the phone
+• Accessibility mode: PC shortcuts (Alt+Tab, screenshots, Win+N, Win+A), faster in web apps, AltGr characters such as @ and €
+• Settings → Share debug logs sends the recent logs for a bug report
+• Fixed Shizuku sometimes dropping the session while connecting
