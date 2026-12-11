@@ -37,6 +37,14 @@ class AppPreferencesTest {
         }
     }
 
+    @Test fun `keep reconnecting is off until the user turns it on`() = runBlocking {
+        withPreferences { prefs, _ ->
+            assertThat(prefs.keepReconnecting.first()).isFalse()
+            prefs.saveKeepReconnecting(true)
+            assertThat(prefs.keepReconnecting.first()).isTrue()
+        }
+    }
+
     @Test fun `moving a server carries its trust, name and star to the new address`() = runBlocking {
         withPreferences { prefs, _ ->
             prefs.saveLastServer("10.153.185.125")

@@ -61,6 +61,7 @@ import com.inputleaf.android.update.UpdateService
 fun SettingsScreen(
     screenName: String,
     autoConnect: Boolean,
+    keepReconnecting: Boolean = false,
     showCursor: Boolean,
     themeMode: String,
     inputMethod: String,
@@ -79,6 +80,7 @@ fun SettingsScreen(
     clientCertificateSummary: ClientCertificateSummary?,
     onScreenNameChange: (String) -> Unit,
     onAutoConnectChange: (Boolean) -> Unit,
+    onKeepReconnectingChange: (Boolean) -> Unit = {},
     onShowCursorChange: (Boolean) -> Unit,
     onThemeModeChange: (String) -> Unit,
     onInputMethodChange: (String) -> Unit,
@@ -168,6 +170,17 @@ fun SettingsScreen(
                         title = "Auto-connect on launch",
                         checked = autoConnect,
                         onCheckedChange = onAutoConnectChange,
+                        shapes = shapes,
+                    )
+                }
+                row { shapes ->
+                    SettingsSwitchRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = "Keep reconnecting",
+                        subtitle = "After a drop, keep waiting for your PC and reconnect when it's back. " +
+                            "Pauses while Wi-Fi and hotspot are off.",
+                        checked = keepReconnecting,
+                        onCheckedChange = onKeepReconnectingChange,
                         shapes = shapes,
                     )
                 }

@@ -7,7 +7,14 @@ import android.content.res.Configuration
 import android.graphics.Point
 import android.graphics.Rect
 import android.content.pm.ServiceInfo
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
@@ -31,6 +38,8 @@ import com.inputleaf.android.model.InputLeapEvent
 import com.inputleaf.android.network.ConnectResult
 import com.inputleaf.android.network.ConnectionTransportPolicy
 import com.inputleaf.android.network.InputLeapConnection
+import com.inputleaf.android.network.NetworkUtils
+import com.inputleaf.android.network.ReconnectWait
 import com.inputleaf.android.network.ServerTransport
 import com.inputleaf.android.network.TlsFingerprintManager
 import com.inputleaf.android.privilege.PrivilegeKind
@@ -42,6 +51,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -67,6 +79,14 @@ class ConnectionService : Service() {
     private var connectJob: Job? = null
     private var eventLoopJob: Job? = null
     private var retryJob: Job? = null
+
+    /** The server "Keep reconnecting" is holding on to; null when the switch was off at connect time. */
+    private class ReconnectSession(val ip: String, val label: String, val screenName: String)
+    private var session: ReconnectSession? = null
+    private var waitJob: Job? = null
+    private var waitText: String? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var tetherReceiver: BroadcastReceiver? = null
     private var activePolicy = ConnectionTransportPolicy.AUTO
     private var cursorOverlayEnabled = false
     private val clipboardSync = ClipboardSync { Log.w(TAG, it) }
@@ -227,10 +247,14 @@ class ConnectionService : Service() {
     private fun observeState() = scope.launch {
         coordinator.state.collect { state ->
             if (stopping) return@collect
-            val notif = NotificationHelper.build(this@ConnectionService, state)
-            getSystemService(android.app.NotificationManager::class.java)
-                .notify(NOTIF_ID, notif)
+            notifyState(state)
         }
+    }
+
+    private fun notifyState(state: ConnectionState = coordinator.state.value) {
+        if (stopping) return
+        getSystemService(android.app.NotificationManager::class.java)
+            .notify(NOTIF_ID, NotificationHelper.build(this, state, waitText))
     }
 
     var onFingerprintConfirmationRequired: (suspend (ip: String, fp: String, oldFp: String?) -> Boolean)? = null
@@ -246,6 +270,8 @@ class ConnectionService : Service() {
             if (currentState is ConnectionState.Active && currentState.serverIp == serverIp) return
         }
 
+        if (session?.ip != serverIp) session = null
+        stopWaiting()
         stopping = false
         // Only bound, the service would be destroyed with the app's UI (swiping it away
         // from Recents). Starting it keeps the connection alive until Disconnect.
@@ -363,6 +389,11 @@ class ConnectionService : Service() {
                     }
                     prefs.saveTransport(serverIp, result.transport.name.lowercase())
                     coordinator.onConnectOk(serverIp, screenName, generation)
+                    session = if (prefs.keepReconnecting.first()) {
+                        ReconnectSession(serverIp, result.banner.name.ifBlank { serverIp }, screenName)
+                    } else {
+                        null
+                    }
                     // With "keep attached", the devices exist before the first Enter.
                     applyInputDevices()
                     conn.clearHandshakeTimeout()
@@ -372,7 +403,7 @@ class ConnectionService : Service() {
                 is ConnectResult.RejectedByUser -> {
                     conn.close()
                     coordinator.onConnectRejected(generation)
-                    dismissNotification()
+                    endOrWait()
                     onConnectionRejected?.invoke()
                 }
                 is ConnectResult.Failed -> {
@@ -384,7 +415,7 @@ class ConnectionService : Service() {
                             scheduleRetry(serverIp, screenName, action.delayMs, action.generation)
                         }
                         is ConnectFailureAction.Terminal -> {
-                            dismissNotification()
+                            endOrWait()
                             onConnectionFailed?.invoke(action.reason, action.detail)
                         }
                         ConnectFailureAction.Ignore -> Unit
@@ -402,7 +433,7 @@ class ConnectionService : Service() {
                     scheduleRetry(serverIp, screenName, action.delayMs, action.generation)
                 }
                 is ConnectFailureAction.Terminal -> {
-                    dismissNotification()
+                    endOrWait()
                     onConnectionFailed?.invoke(action.reason, action.detail)
                 }
                 ConnectFailureAction.Ignore -> Unit
@@ -466,7 +497,7 @@ class ConnectionService : Service() {
                         if (result.retry != null) {
                             scheduleRetry(ip, screenName, result.retry.delayMs, result.retry.generation)
                         } else {
-                            dismissNotification()
+                            endOrWait()
                         }
                     }
                     CoordinatorEventResult.Ignored -> Unit
@@ -694,7 +725,7 @@ class ConnectionService : Service() {
                     setHidKeyboardAttached(false)
                     setHidMouseAttached(false)
                     // Nothing retries after a keep-alive miss, so end the service too.
-                    dismissNotification()
+                    endOrWait()
                     break
                 }
             }
@@ -703,6 +734,7 @@ class ConnectionService : Service() {
 
     private fun scheduleRetry(ip: String, screenName: String, delayMs: Long, generation: Int) {
         if (coordinator.isUserInitiatedDisconnect || !coordinator.isCurrentGeneration(generation)) return
+        if (session != null) return startWaiting()
         retryJob?.cancel()
         retryJob = scope.launch {
             delay(delayMs)
@@ -728,6 +760,82 @@ class ConnectionService : Service() {
         }
     }
 
+    /** Nothing connected: with "Keep reconnecting" the service waits for the server, otherwise it ends. */
+    private fun endOrWait() {
+        if (session != null) startWaiting() else dismissNotification()
+    }
+
+    /**
+     * Stays in the foreground until the server answers again. Probes every
+     * [ReconnectWait.PROBE_INTERVAL_MS] while a Wi-Fi or hotspot address exists; without one
+     * it sleeps until the network callback or tether broadcast wakes it.
+     * ponytail: follows the saved IP only, not a server that moved (that scan lives in the ViewModel).
+     */
+    private fun startWaiting() {
+        val s = session ?: return
+        if (stopping || coordinator.isUserInitiatedDisconnect) return
+        stopWaiting()
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        registerNetworkWatch { wake.trySend(Unit) }
+        waitJob = scope.launch {
+            var settle = false
+            while (true) {
+                if (settle) delay(ReconnectWait.SETTLE_MS)
+                val up = withContext(Dispatchers.IO) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
+                waitText = ReconnectWait.text(s.label, up)
+                notifyState()
+                if (up) {
+                    if (withContext(Dispatchers.IO) { ReconnectWait.isReachable(s.ip) }) {
+                        Log.i(TAG, "${s.ip} answers again, reconnecting")
+                        connect(s.ip, s.screenName)
+                        return@launch
+                    }
+                    withTimeoutOrNull(ReconnectWait.PROBE_INTERVAL_MS) { wake.receive() }
+                } else {
+                    wake.receive()
+                }
+                settle = true
+            }
+        }
+    }
+
+    private fun stopWaiting() {
+        waitJob?.cancel()
+        waitJob = null
+        waitText = null
+        networkCallback?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
+        networkCallback = null
+        tetherReceiver?.let { runCatching { unregisterReceiver(it) } }
+        tetherReceiver = null
+    }
+
+    private fun registerNetworkWatch(onChange: () -> Unit) {
+        runCatching {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = onChange()
+                override fun onLost(network: Network) = onChange()
+            }
+            getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
+                NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
+                callback,
+            )
+            networkCallback = callback
+        }.onFailure { Log.w(TAG, "Could not watch Wi-Fi: ${it.message}") }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) = onChange()
+        }
+        ContextCompat.registerReceiver(
+            this,
+            receiver,
+            IntentFilter().apply {
+                addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
+                addAction("android.net.conn.TETHER_STATE_CHANGED")
+            },
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        tetherReceiver = receiver
+    }
+
     /** Nothing connected and nothing retrying: take the notification down and stop the service. */
     private fun dismissNotification() {
         stopping = true
@@ -741,6 +849,8 @@ class ConnectionService : Service() {
 
     fun disconnect() {
         stopping = true
+        session = null
+        stopWaiting()
         coordinator.disconnect()
         shizukuRecoveryJob?.cancel()
         shizukuRecoveryJob = null
@@ -870,6 +980,7 @@ class ConnectionService : Service() {
         shizukuRecoveryJob?.cancel()
         shizukuRecoveryJob = null
         coordinator.disconnect()
+        stopWaiting()
         cancelPendingJobs(keepConnection = false)
         scope.cancel()
         injector?.setOnNativePointerStateChanged(null)

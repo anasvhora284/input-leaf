@@ -21,8 +21,8 @@ import com.inputleaf.android.network.ClientCertificateSummary
 import com.inputleaf.android.network.ClientCertificateValidationResult
 import com.inputleaf.android.network.ConnectResult
 import com.inputleaf.android.network.ConnectionTransportPolicy
+import com.inputleaf.android.network.ReconnectWait
 import com.inputleaf.android.network.ServerScanner
-import com.inputleaf.android.protocol.ProtocolConstants
 import com.inputleaf.android.privilege.InjectorMethodResolver
 import com.inputleaf.android.privilege.PrivilegeKind
 import com.inputleaf.android.privilege.LibSuRootAccess
@@ -177,6 +177,7 @@ class MainViewModel @JvmOverloads constructor(
 
     val screenName: Flow<String> = prefs.screenName
     val autoConnect: Flow<Boolean> = prefs.autoConnect
+    val keepReconnecting: Flow<Boolean> = prefs.keepReconnecting
     val fingerprints: Flow<Map<String, String>> = prefs.allFingerprints()
     val themeMode: Flow<String> = prefs.themeMode
     val cursorLook: Flow<com.inputleaf.android.service.CursorLook> = prefs.cursorLook
@@ -320,6 +321,7 @@ class MainViewModel @JvmOverloads constructor(
         } 
     }
     fun saveAutoConnect(v: Boolean) { viewModelScope.launch { prefs.saveAutoConnect(v) } }
+    fun saveKeepReconnecting(v: Boolean) { viewModelScope.launch { prefs.saveKeepReconnecting(v) } }
     fun deleteFingerprint(ip: String) { viewModelScope.launch { prefs.removeFingerprint(ip) } }
     fun saveThemeMode(mode: String) { viewModelScope.launch { prefs.saveThemeMode(mode) } }
     fun completeOnboarding() { viewModelScope.launch { prefs.saveLeafOnboardingComplete() } }
@@ -708,12 +710,7 @@ class MainViewModel @JvmOverloads constructor(
         match.ip
     }
 
-    private fun isReachable(host: String): Boolean = try {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, ProtocolConstants.DEFAULT_PORT), 700) }
-        true
-    } catch (_: Exception) {
-        false
-    }
+    private fun isReachable(host: String): Boolean = ReconnectWait.isReachable(host)
 
     fun clearError() {
         _errorState.value = null

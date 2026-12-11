@@ -19,8 +19,8 @@ object NotificationHelper {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun build(context: Context, state: ConnectionState): Notification {
-        val text = when (state) {
+    fun build(context: Context, state: ConnectionState, waitingText: String? = null): Notification {
+        val text = waitingText ?: when (state) {
             is ConnectionState.Active -> "ACTIVE · ${state.serverName}"
             is ConnectionState.Idle   -> "IDLE · ${state.serverName}"
             is ConnectionState.Connecting, is ConnectionState.Handshaking -> "Connecting…"
@@ -42,8 +42,9 @@ object NotificationHelper {
             .setContentIntent(tapIntent)
             .setOngoing(true)
             .apply {
-                // Nothing to disconnect from while waiting to reconnect.
-                if (state !is ConnectionState.Disconnected) {
+                // Nothing to disconnect from while waiting to reconnect, unless that wait is
+                // "Keep reconnecting", which only Disconnect ends.
+                if (waitingText != null || state !is ConnectionState.Disconnected) {
                     addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", disconnectIntent)
                 }
             }

@@ -67,6 +67,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val screenName by viewModel.screenName.collectAsState(initial = "android-phone")
     val autoConnect by viewModel.autoConnect.collectAsState(initial = true)
+    val keepReconnecting by viewModel.keepReconnecting.collectAsState(initial = false)
     val showCursor by viewModel.showCursor.collectAsState(initial = true)
     val canDrawOverlays by viewModel.canDrawOverlays.collectAsStateWithLifecycle()
     val batteryOptimizationExempt by viewModel.batteryOptimizationExempt.collectAsStateWithLifecycle()
@@ -346,6 +347,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                 LeafRoute.Settings.key -> SettingsScreen(
                     screenName = screenName,
                     autoConnect = autoConnect,
+                    keepReconnecting = keepReconnecting,
                     showCursor = showCursor,
                     themeMode = themeMode,
                     inputMethod = inputMethod,
@@ -364,6 +366,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     clientCertificateSummary = clientCertificateSummary,
                     onScreenNameChange = { viewModel.saveScreenName(it) },
                     onAutoConnectChange = { viewModel.saveAutoConnect(it) },
+                    onKeepReconnectingChange = { viewModel.saveKeepReconnecting(it) },
                     onShowCursorChange = { viewModel.saveShowCursor(it) },
                     onThemeModeChange = { viewModel.saveThemeMode(it) },
                     onInputMethodChange = { viewModel.saveInputMethod(it) },

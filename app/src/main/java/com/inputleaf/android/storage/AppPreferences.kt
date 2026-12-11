@@ -29,6 +29,7 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         private val KEY_SAVED_SERVERS    = stringSetPreferencesKey("saved_servers")
         private val KEY_SCREEN_NAME      = stringPreferencesKey("screen_name")
         private val KEY_AUTO_CONNECT     = booleanPreferencesKey("auto_connect")
+        private val KEY_KEEP_RECONNECTING = booleanPreferencesKey("keep_reconnecting")
         private val KEY_SHOW_CURSOR      = booleanPreferencesKey("show_cursor")
         private val KEY_UPDATE_CHANNEL   = stringPreferencesKey("update_channel")
         private val KEY_THEME_MODE       = stringPreferencesKey("theme_mode")
@@ -83,6 +84,9 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
     val autoConnect: Flow<Boolean> =
         dataStore.data.map { it[KEY_AUTO_CONNECT] ?: true }
     
+    val keepReconnecting: Flow<Boolean> =
+        dataStore.data.map { it[KEY_KEEP_RECONNECTING] ?: false }
+
     val showCursor: Flow<Boolean> =
         dataStore.data.map { it[KEY_SHOW_CURSOR] ?: true }
 
@@ -238,6 +242,10 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         it[KEY_AUTO_CONNECT] = enabled
     }
     
+    suspend fun saveKeepReconnecting(enabled: Boolean) = dataStore.edit {
+        it[KEY_KEEP_RECONNECTING] = enabled
+    }
+
     suspend fun saveUpdateChannel(channel: UpdateChannel) = dataStore.edit {
         it[KEY_UPDATE_CHANNEL] = channel.storageValue
     }
