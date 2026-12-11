@@ -15,9 +15,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.coroutineContext
 
-/** Converts received DIBs off the main thread and publishes Android image content URIs. */
+/**
+ * Converts received DIBs off the main thread and publishes Android image content URIs.
+ * Text-only clips go through [writeAsShell] first, which hides SystemUI's "Copied" popup
+ * (#99); when it returns false (no injector, root, failure) or the clip has an image, the
+ * app writes the clip itself.
+ */
 internal class DeviceClipboard(
     private val context: Context,
+    private val writeAsShell: (String) -> Boolean = { false },
     private val onRejected: (String) -> Unit = {},
     private val onApplied: () -> Unit = {},
 ) {
@@ -45,8 +51,12 @@ internal class DeviceClipboard(
                 } else {
                     content.text?.let { ClipData.newPlainText("Input Leaf", it) } ?: return
                 }
+                val written = imageFile == null && content.text != null && isCurrent() &&
+                    withContext(Dispatchers.IO) { writeAsShell(content.text) }
                 withContext(Dispatchers.Main) {
-                    if (isCurrent()) {
+                    if (written) {
+                        onApplied()
+                    } else if (isCurrent()) {
                         val manager = context.getSystemService(ClipboardManager::class.java)
                         if (manager != null) {
                             manager.setPrimaryClip(clip)

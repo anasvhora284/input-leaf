@@ -71,7 +71,9 @@ class ConnectionService : Service() {
     private var cursorOverlayEnabled = false
     private val clipboardSync = ClipboardSync { Log.w(TAG, it) }
     private val deviceClipboard by lazy {
-        DeviceClipboard(this, onRejected = { Log.w(TAG, it) }) {
+        DeviceClipboard(
+            this, writeAsShell = { injector?.writeClipboardText(it) ?: false }, onRejected = { Log.w(TAG, it) },
+        ) {
             lastAppClipTimestamp = getSystemService(ClipboardManager::class.java)
                 ?.primaryClipDescription?.timestamp ?: lastAppClipTimestamp
             Log.i(TAG, "Server clipboard applied")
