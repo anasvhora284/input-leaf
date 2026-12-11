@@ -92,7 +92,7 @@ class ConnectionService : Service() {
     private val clipboardSync = ClipboardSync { Log.w(TAG, it) }
     private val deviceClipboard by lazy {
         DeviceClipboard(
-            this, writeAsShell = { injector?.writeClipboardText(it) ?: false }, onRejected = { Log.w(TAG, it) },
+            this, writeAsShell = { text, uri, mime -> injector?.writeClipboard(text, uri, mime) ?: false }, onRejected = { Log.w(TAG, it) },
         ) {
             lastAppClipTimestamp = getSystemService(ClipboardManager::class.java)
                 ?.primaryClipDescription?.timestamp ?: lastAppClipTimestamp
@@ -207,9 +207,8 @@ class ConnectionService : Service() {
 
         scope.launch {
             prefs.pointerDevice.collect { device ->
-                val isStylus = device == PointerDevice.STYLUS
-                coordinator.absolutePointer = isStylus
-                injector?.setAbsolutePointer(isStylus)
+                coordinator.pointerDevice = device
+                injector?.setPointerDevice(device)
             }
         }
 
@@ -698,7 +697,7 @@ class ConnectionService : Service() {
         // context while landscape on ColorOS).
         injector.updateScreenSize(coordinator.screenWidth, coordinator.screenHeight)
         injector.updatePointerSpeed(readPointerSpeed())
-        injector.setAbsolutePointer(coordinator.absolutePointer)
+        injector.setPointerDevice(coordinator.pointerDevice)
         injector.setScrollSpeed(scrollSpeedPercent)
         injector.setOnNativePointerStateChanged {
             scope.launch { applyCursorOverlay() }

@@ -1,5 +1,6 @@
 package com.inputleaf.android.service
 
+import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.InputLeapEvent
 import com.inputleaf.android.network.ConnectResult
@@ -72,7 +73,7 @@ class ConnectionCoordinator {
         private set
     var mouseEnabled: Boolean = true
     var keyboardEnabled: Boolean = true
-    var absolutePointer: Boolean = false
+    var pointerDevice: PointerDevice = PointerDevice.MOUSE
     /** The user's choice to keep the virtual keyboard and mouse for the whole session (#90). */
     var keepDevicesAttached: Boolean = false
 

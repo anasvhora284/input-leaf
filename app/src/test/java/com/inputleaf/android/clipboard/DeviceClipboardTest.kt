@@ -44,6 +44,9 @@ class DeviceClipboardTest {
 
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        // FileProvider caches its roots per authority, but each test gets a fresh cache dir.
+        androidx.core.content.FileProvider::class.java.getDeclaredField("sCache")
+            .apply { isAccessible = true }.get(null).let { (it as MutableMap<*, *>).clear() }
         context = ApplicationProvider.getApplicationContext()
         manager = context.getSystemService(ClipboardManager::class.java)
         directory = File(context.cacheDir, DeviceClipboard.DIRECTORY)
@@ -134,7 +137,7 @@ class DeviceClipboardTest {
     @Test fun `text written as shell skips the app's own clipboard write`() = runTest {
         val written = mutableListOf<String>()
         var applied = 0
-        DeviceClipboard(context, writeAsShell = { written += it; true }, onApplied = { applied++ })
+        DeviceClipboard(context, writeAsShell = { text, _, _ -> written += text!!; true }, onApplied = { applied++ })
             .apply(ClipboardContent(text = "from pc")) { true }
         assertThat(written).containsExactly("from pc")
         assertThat(applied).isEqualTo(1)
@@ -144,7 +147,7 @@ class DeviceClipboardTest {
     @Test fun `applying is set only while a server clip is being written`() = runTest {
         lateinit var clipboard: DeviceClipboard
         var duringWrite = false
-        clipboard = DeviceClipboard(context, writeAsShell = { duringWrite = clipboard.applying; true })
+        clipboard = DeviceClipboard(context, writeAsShell = { _, _, _ -> duringWrite = clipboard.applying; true })
         assertThat(clipboard.applying).isFalse()
         clipboard.apply(ClipboardContent(text = "from pc")) { true }
         assertThat(duringWrite).isTrue()
@@ -152,21 +155,57 @@ class DeviceClipboardTest {
     }
 
     @Test fun `text falls back to the app write when the shell write fails`() = runTest {
-        DeviceClipboard(context, writeAsShell = { false }).apply(ClipboardContent(text = "from pc")) { true }
+        DeviceClipboard(context, writeAsShell = { _, _, _ -> false }).apply(ClipboardContent(text = "from pc")) { true }
         assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("from pc")
+    }
+
+    @Test fun `a clip superseded after it started is written by neither shell nor app`() = runTest {
+        var checks = 0
+        var shellWrites = 0
+        DeviceClipboard(context, writeAsShell = { _, _, _ -> shellWrites++; true })
+            .apply(ClipboardContent(text = "late")) { ++checks == 1 }
+        assertThat(checks).isEqualTo(2)
+        assertThat(shellWrites).isEqualTo(0)
+        assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("keep me")
     }
 
     @Test fun `a stale text clip is not written as shell`() = runTest {
         val written = mutableListOf<String>()
-        DeviceClipboard(context, writeAsShell = { written += it; true }).apply(ClipboardContent(text = "late")) { false }
+        DeviceClipboard(context, writeAsShell = { text, _, _ -> written += text!!; true }).apply(ClipboardContent(text = "late")) { false }
         assertThat(written).isEmpty()
     }
 
-    @Test fun `an image clip stays on the app write even with a shell writer`() = runTest {
-        val written = mutableListOf<String>()
-        DeviceClipboard(context, writeAsShell = { written += it; true })
+    @Test fun `an image clip goes through the shell writer with a granted uri`() = runTest {
+        val grants = mutableListOf<Pair<String, Int>>()
+        val granting = object : ContextWrapper(context) {
+            override fun grantUriPermission(toPackage: String, uri: android.net.Uri, modeFlags: Int) {
+                grants += toPackage to modeFlags
+            }
+        }
+        val calls = mutableListOf<Triple<String?, String?, String?>>()
+        var applied = 0
+        DeviceClipboard(granting, writeAsShell = { t, u, m -> calls += Triple(t, u, m); true }, onApplied = { applied++ })
             .apply(ClipboardContent(text = "caption", bitmap = ByteBuffer.wrap(ClipboardFixtures.dib()))) { true }
-        assertThat(written).isEmpty()
+        assertThat(grants).containsExactly("com.android.shell" to android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertThat(calls.single().first).isEqualTo("caption")
+        assertThat(calls.single().second).startsWith("content://${context.packageName}.clipboard/")
+        assertThat(calls.single().third).isEqualTo("image/png")
+        assertThat(applied).isEqualTo(1)
+        assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("keep me")
+        assertThat(File(context.cacheDir, DeviceClipboard.DIRECTORY).listFiles()!!.size).isEqualTo(1)
+    }
+
+    @Test fun `an image only clip passes no text to the shell writer`() = runTest {
+        val calls = mutableListOf<Triple<String?, String?, String?>>()
+        DeviceClipboard(context, writeAsShell = { t, u, m -> calls += Triple(t, u, m); true })
+            .apply(ClipboardContent(bitmap = ByteBuffer.wrap(ClipboardFixtures.dib()))) { true }
+        assertThat(calls.single().first).isNull()
+        assertThat(calls.single().third).isEqualTo("image/png")
+    }
+
+    @Test fun `an image clip falls back to the app write when the shell write fails`() = runTest {
+        DeviceClipboard(context, writeAsShell = { _, _, _ -> false })
+            .apply(ClipboardContent(text = "caption", bitmap = ByteBuffer.wrap(ClipboardFixtures.dib()))) { true }
         assertThat(manager.primaryClip!!.getItemAt(0).uri).isNotNull()
     }
 

@@ -58,6 +58,7 @@ import com.inputleaf.android.ui.components.ConnectedChoiceRow
 import com.inputleaf.android.ui.components.SectionHeader
 import com.inputleaf.android.ui.components.SettingsBadgeRow
 import com.inputleaf.android.ui.components.SettingsGroup
+import com.inputleaf.android.ui.components.HelpButton
 import com.inputleaf.android.ui.components.SettingsRow
 import com.inputleaf.android.ui.components.SettingsSwitchRow
 import com.inputleaf.android.ui.components.TrustedServersSheet
@@ -142,7 +143,9 @@ fun SettingsScreen(
     // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
     val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
         (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
-    val cursorBroken = !usesPrivilegedInput && !cursorAvailable
+    // Simple pointer has no HID device, so Input Leaf's own overlay cursor is drawn.
+    val usesOverlayCursor = !usesPrivilegedInput || pointerDevice == PointerDevice.SIMPLE
+    val cursorBroken = usesOverlayCursor && !cursorAvailable
 
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let(SettingsPage::valueOf)
@@ -215,7 +218,11 @@ fun SettingsScreen(
                                         "root" -> "Root"
                                         else -> if (rootGranted && !shizukuAvailable) "Root" else "Shizuku"
                                     }
-                                    "$method · ${if (pointerDevice == PointerDevice.STYLUS) "Stylus" else "Mouse"}"
+                                    "$method · ${when (pointerDevice) {
+                                        PointerDevice.STYLUS -> "Stylus"
+                                        PointerDevice.SIMPLE -> "Simple"
+                                        else -> "Mouse"
+                                    }}"
                                 } else {
                                     "Accessibility · Cursor ${if (showCursor) "on" else "off"}"
                                 },
@@ -348,7 +355,18 @@ fun SettingsScreen(
                                         ConnectionTransportPolicy.PLAIN_ONLY -> "Plain only"
                                     },
                                     shapes = shapes,
-                                    onClick = { showTransportPolicyDialog = true }
+                                    onClick = { showTransportPolicyDialog = true },
+                                    help = {
+                                        HelpButton(
+                                            "Connection security",
+                                            listOf(
+                                                "Auto" to "tries an encrypted (TLS) connection and falls back to plain if your server doesn't use TLS, then remembers what worked. Once you have trusted a server's certificate, Auto stays on TLS for it.",
+                                                "TLS only" to "always encrypted. Connecting fails if the server has TLS turned off.",
+                                                "Plain only" to "never encrypted. Only use this on a network you trust, when the server has TLS turned off.",
+                                                "" to "TLS has to match your server: in Deskflow/Input Leap it's the \"Use TLS encryption\" option.",
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             row { shapes ->
@@ -376,7 +394,18 @@ fun SettingsScreen(
                                         else -> "Auto (Shizuku, then root, then Accessibility)"
                                     },
                                     shapes = shapes,
-                                    onClick = { showInputMethodDialog = true }
+                                    onClick = { showInputMethodDialog = true },
+                                    help = {
+                                        HelpButton(
+                                            "Input method",
+                                            listOf(
+                                                "Auto" to "picks the best one available: Shizuku, then root, then Accessibility.",
+                                                "Shizuku" to "the most complete mode. Input Leaf adds a virtual mouse and keyboard, so hover, right-click, scrolling and every key work like real hardware. Needs the Shizuku app running.",
+                                                "Root" to "same as Shizuku, for rooted phones. Grant Input Leaf root when asked.",
+                                                "Accessibility" to "works on any phone without setup apps. Input Leaf draws its own cursor and turns clicks into taps, so right-click, hover and some keys are limited.",
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             if (usesPrivilegedInput) row { shapes ->
@@ -391,18 +420,43 @@ fun SettingsScreen(
                                         )
                                     },
                                     supportingContent = {
-                                        ConnectedChoiceRow(
-                                            options = listOf(
-                                                PointerDevice.MOUSE to "Mouse",
-                                                PointerDevice.STYLUS to "Stylus",
-                                            ),
-                                            selected = pointerDevice,
-                                            onSelect = onPointerDeviceChange,
-                                            modifier = Modifier.padding(top = 8.dp),
-                                        )
+                                        Column {
+                                            ConnectedChoiceRow(
+                                                options = listOf(
+                                                    PointerDevice.MOUSE to "Mouse",
+                                                    PointerDevice.STYLUS to "Stylus",
+                                                    PointerDevice.SIMPLE to "Simple",
+                                                ),
+                                                selected = pointerDevice,
+                                                onSelect = onPointerDeviceChange,
+                                                modifier = Modifier.padding(top = 8.dp),
+                                            )
+                                            if (pointerDevice == PointerDevice.SIMPLE) {
+                                                Text(
+                                                    "Input Leaf draws its own cursor. Use this if the pointer jumps or misses the screen edges.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(top = 8.dp),
+                                                )
+                                            }
+                                        }
                                     },
                                 ) {
-                                    Text("Pointer device")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Pointer device")
+                                        HelpButton(
+                                            "Pointer device",
+                                            listOf(
+                                                "Mouse" to "a virtual mouse. Android draws its normal pointer and you get hover and right-click. Best on most phones.",
+                                                "Stylus" to "a virtual pen that jumps straight to the exact spot. Try it if Mouse drifts or feels too fast or slow.",
+                                                "Simple" to "no virtual mouse; Input Leaf draws its own cursor and sends clicks directly. Use it if the pointer jumps or misses the screen edges on your phone. Hover isn't available.",
+                                                "" to "The keyboard works the same in all three.",
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                             if (usesPrivilegedInput) row { shapes ->
@@ -413,6 +467,15 @@ fun SettingsScreen(
                                     checked = keepDevicesAttached,
                                     onCheckedChange = onKeepDevicesAttachedChange,
                                     shapes = shapes,
+                                    help = {
+                                        HelpButton(
+                                            "Keep mouse and keyboard attached",
+                                            listOf(
+                                                "Off" to "the virtual mouse and keyboard are added when your cursor enters the phone and removed when it leaves, so the on-screen keyboard comes back as soon as you're back on the PC.",
+                                                "On" to "they stay for the whole connection. Some apps reload when a keyboard is added or removed; this stops that. While connected, Android hides the on-screen keyboard because it sees a hardware keyboard.",
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             row { shapes ->
@@ -426,7 +489,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (!usesPrivilegedInput) {
+                        if (usesOverlayCursor) {
                             SectionHeader("Cursor")
                             if (!cursorAvailable) overlayNotice()
                             SettingsGroup {
