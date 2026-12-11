@@ -3,6 +3,13 @@ package com.inputleaf.android.ui
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
@@ -27,6 +34,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -61,6 +69,7 @@ import com.inputleaf.android.update.UpdateService
 fun SettingsScreen(
     screenName: String,
     autoConnect: Boolean,
+    keepReconnecting: Boolean = false,
     showCursor: Boolean,
     themeMode: String,
     inputMethod: String,
@@ -79,6 +88,7 @@ fun SettingsScreen(
     clientCertificateSummary: ClientCertificateSummary?,
     onScreenNameChange: (String) -> Unit,
     onAutoConnectChange: (Boolean) -> Unit,
+    onKeepReconnectingChange: (Boolean) -> Unit = {},
     onShowCursorChange: (Boolean) -> Unit,
     onThemeModeChange: (String) -> Unit,
     onInputMethodChange: (String) -> Unit,
@@ -128,14 +138,37 @@ fun SettingsScreen(
     var showAuthorDialog by remember { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Shizuku and root move Android's own pointer: the overlay cursor and its look only
+    // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
+    val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
+        (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
+    val cursorBroken = !usesPrivilegedInput && !cursorAvailable
+
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = pageName?.let(SettingsPage::valueOf)
+    BackHandler(enabled = page != null) { pageName = null }
+    // A fresh page starts with the large app bar expanded.
+    LaunchedEffect(page) { scrollBehavior.state.heightOffset = 0f }
+
+    val overlayNotice: @Composable () -> Unit = {
+        NoticeCard(
+            icon = Icons.Rounded.Warning,
+            title = "Overlay or Accessibility required",
+            body = "Grant overlay permission or enable Accessibility Service to show the cursor",
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            action = {
+                TextButton(onClick = onRequestOverlayPermission) { Text("Grant Permission") }
+            },
+        )
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("Settings") },
+                title = { Text(page?.title ?: "Settings") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (page != null) pageName = null else onBack() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                     }
                 },
@@ -143,376 +176,414 @@ fun SettingsScreen(
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SectionHeader("Connection")
-            SettingsGroup {
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Phone,
-                        title = "Screen name",
-                        subtitle = screenName,
-                        shapes = shapes,
-                        onClick = { showEditNameDialog = true }
-                    )
-                }
-                row { shapes ->
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.Build,
-                        title = "Auto-connect on launch",
-                        checked = autoConnect,
-                        onCheckedChange = onAutoConnectChange,
-                        shapes = shapes,
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Lock,
-                        title = "Connection security",
-                        subtitle = when (connectionTransportPolicy) {
-                            ConnectionTransportPolicy.AUTO -> "Auto (recommended)"
-                            ConnectionTransportPolicy.TLS_ONLY -> "TLS only"
-                            ConnectionTransportPolicy.PLAIN_ONLY -> "Plain only"
-                        },
-                        shapes = shapes,
-                        onClick = { showTransportPolicyDialog = true }
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Keyboard,
-                        title = "Input method",
-                        subtitle = when (inputMethod) {
-                            "shizuku" -> "Shizuku (ADB-level injection)"
-                            "root" -> "Root (su HID injection)"
-                            "accessibility" -> "Accessibility Service (overlay fallback)"
-                            else -> "Auto (Shizuku, then root, then Accessibility)"
-                        },
-                        shapes = shapes,
-                        onClick = { showInputMethodDialog = true }
-                    )
-                }
-            }
-
-            // Shizuku and root move Android's own pointer: the overlay cursor and its look only
-            // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
-            val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
-                (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
-            SectionHeader("Display")
-            if (!usesPrivilegedInput && !cursorAvailable) {
-                NoticeCard(
-                    icon = Icons.Rounded.Warning,
-                    title = "Overlay or Accessibility required",
-                    body = "Grant overlay permission or enable Accessibility Service to show the cursor",
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    action = {
-                        TextButton(onClick = onRequestOverlayPermission) { Text("Grant Permission") }
-                    },
-                )
-            }
-            SettingsGroup {
-                if (!usesPrivilegedInput) row { shapes ->
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.Info,
-                        title = "Show cursor overlay",
-                        subtitle = if (cursorAvailable) "Display cursor when active" else "Needs overlay permission or Accessibility",
-                        checked = showCursor,
-                        onCheckedChange = onShowCursorChange,
-                        enabled = cursorAvailable,
-                        shapes = shapes,
-                    )
-                }
-                if (!usesPrivilegedInput && showCursor && cursorAvailable) {
-                    row { shapes ->
-                        SettingsRow(
-                            icon = Icons.Rounded.Edit,
-                            title = "Cursor style",
-                            subtitle = if (cursorLook.style == "leaf") {
-                                "Input Leaf · ${cursorLook.size.label}"
-                            } else {
-                                "Android · ${cursorLook.fill.label} · ${cursorLook.size.label}"
-                            },
-                            shapes = shapes,
-                            onClick = { showCursorStyleDialog = true }
-                        )
-                    }
-                }
-                if (usesPrivilegedInput) row { shapes ->
-                    SegmentedListItem(
-                        shapes = shapes,
-                        leadingContent = {
-                            CircularAvatar(
-                                icon = Icons.Rounded.Mouse,
-                                size = 40.dp,
-                                iconSize = 22.dp,
-                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                            )
-                        },
-                        supportingContent = {
-                            ConnectedChoiceRow(
-                                options = listOf(
-                                    PointerDevice.MOUSE to "Mouse",
-                                    PointerDevice.STYLUS to "Stylus",
-                                ),
-                                selected = pointerDevice,
-                                onSelect = onPointerDeviceChange,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        },
-                    ) {
-                        Text("Pointer device")
-                    }
-                }
-                if (usesPrivilegedInput) row { shapes ->
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.Keyboard,
-                        title = "Keep mouse and keyboard attached",
-                        subtitle = "Attach once per connection instead of every time the cursor comes over. " +
-                            "Apps stop reloading their layout, but the on-screen keyboard stays hidden while connected.",
-                        checked = keepDevicesAttached,
-                        onCheckedChange = onKeepDevicesAttachedChange,
-                        shapes = shapes,
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Mouse,
-                        title = "Scroll speed",
-                        subtitle = ScrollSpeed.label(scrollSpeed),
-                        shapes = shapes,
-                        onClick = { showScrollSpeedDialog = true },
-                    )
-                }
-                row { shapes ->
-                    SegmentedListItem(
-                        shapes = shapes,
-                        leadingContent = {
-                            CircularAvatar(
-                                icon = Icons.Rounded.Settings,
-                                size = 40.dp,
-                                iconSize = 22.dp,
-                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
-                            )
-                        },
-                        supportingContent = {
-                            ConnectedChoiceRow(
-                                options = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark"),
-                                selected = themeMode,
-                                onSelect = onThemeModeChange,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        },
-                    ) {
-                        Text("Theme")
-                    }
-                }
-            }
-            // The plain overlay sits below the notification panel; the Accessibility one does not.
-            if (!usesPrivilegedInput && showCursor && cursorAvailable && !accessibilityAvailable) {
-                val onAccessibilityShortcut: () -> Unit = {
-                    try {
-                        context.startActivity(
-                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                NoticeCard(
-                    icon = Icons.Rounded.Info,
-                    title = "Cursor in notification panel",
-                    body = "Enable Accessibility Service for cursor visibility over the notification shade.",
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    onClick = onAccessibilityShortcut,
-                )
-            }
-
-            SectionHeader("Security")
-            SettingsGroup {
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Badge,
-                        title = "This device's fingerprint",
-                        subtitle = clientCertificateSummary?.let { summary ->
-                            TlsFingerprintManager.formatFingerprint(summary.fingerprint.take(16)) + "…"
-                        } ?: "Creating a certificate for this device…",
-                        shapes = shapes,
-                        onClick = { if (clientCertificateSummary != null) showLocalFingerprint = true },
-                        trailingContent = {
-                            IconButton(
-                                onClick = { showRegenerateConfirm = true },
-                                enabled = clientCertificateSummary != null,
-                            ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Regenerate certificate")
-                            }
-                        }
-                    )
-                }
-                row { shapes ->
-                    SettingsBadgeRow(
-                        icon = Icons.Rounded.Lock,
-                        title = "Trusted servers",
-                        subtitle = if (fingerprints.isEmpty()) {
-                            "No trusted servers"
-                        } else {
-                            "${fingerprints.size} trusted server${if (fingerprints.size != 1) "s" else ""}"
-                        },
-                        count = fingerprints.size.takeIf { it > 0 },
-                        shapes = shapes,
-                        onClick = { showTrustedServersSheet = true },
-                    )
-                }
-            }
-
-            SectionHeader("About & Community")
-            SettingsGroup {
-                row { shapes ->
-                    SegmentedListItem(
-                        shapes = shapes,
-                        leadingContent = {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_splash_logo),
-                                contentDescription = "Input Leaf Logo",
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(MaterialTheme.shapes.medium)
-                            )
-                        },
-                        supportingContent = { Text("Open-source Android client for Input Leap") },
-                        trailingContent = {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = MaterialTheme.shapes.small,
-                            ) {
-                                Text(
-                                    text = "v$versionName",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        },
-                    ) {
-                        Text("Input Leaf", style = MaterialTheme.typography.titleMediumEmphasized)
-                    }
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Sync,
-                        title = "Check for updates",
-                        subtitle = if (isCheckingUpdate) "Checking latest release…" else "v$versionName · $installSourceLabel",
-                        shapes = shapes,
-                        onClick = onCheckForUpdates,
-                        trailingContent = if (isCheckingUpdate) {
-                            { LoadingIndicator(Modifier.size(32.dp)) }
-                        } else null
-                    )
-                }
-                // F-Droid builds are stable-only, so the choice would do nothing there.
-                if (installSource != InstallSource.FDROID) {
-                    row { shapes ->
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.Sync,
-                            title = "Get pre-release updates",
-                            subtitle = "Try new builds early. You'll still get the stable release when it ships.",
-                            checked = receivePrereleases,
-                            onCheckedChange = onReceivePrereleasesChange,
-                            shapes = shapes,
-                        )
-                    }
-                }
-                row { shapes ->
-                    SettingsRow(
-                        painter = painterResource(id = R.drawable.ic_brand_github),
-                        title = "GitHub Repository",
-                        subtitle = "anasvhora284/input-leaf",
-                        shapes = shapes,
-                        onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf") }
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Group,
-                        title = "Contributors",
-                        subtitle = "View contributors on GitHub",
-                        shapes = shapes,
-                        onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.BugReport,
-                        title = "Report an Issue",
-                        subtitle = "GitHub issues & feature requests",
-                        shapes = shapes,
-                        onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/issues") }
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Share,
-                        title = "Share debug logs",
-                        subtitle = "Recent app logs to attach to an issue. They include server addresses, never what you type or copy.",
-                        shapes = shapes,
-                        onClick = onShareLogs,
-                    )
-                }
-            }
-
-            SectionHeader("Developer")
-            SettingsGroup {
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Person,
-                        title = "Author Info",
-                        subtitle = "Anas Vhora · Connect & Socials",
-                        shapes = shapes,
-                        onClick = { showAuthorDialog = true }
-                    )
-                }
-            }
-
+        AnimatedContent(
+            targetState = page,
+            modifier = Modifier.padding(padding),
+            transitionSpec = {
+                val forward = targetState != null
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally { it * dir } + fadeIn()) togetherWith
+                    (slideOutHorizontally { -it * dir } + fadeOut())
+            },
+            label = "settingsPage",
+        ) { current ->
+            // A new scroll state per page puts every page back at the top.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Made with ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Love",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = " by",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284") }) {
-                        Text("Anas Vhora")
+                when (current) {
+                    null -> {
+                        SettingsHeaderCard(
+                            versionName = versionName,
+                            screenName = screenName,
+                            onClick = { showEditNameDialog = true },
+                        )
+                        val tiles = listOf(
+                            SettingsTileData(
+                                SettingsPage.Connection, Icons.Rounded.Sync,
+                                "Auto-connect ${if (autoConnect) "on" else "off"} · Reconnect ${if (keepReconnecting) "on" else "off"}",
+                            ),
+                            SettingsTileData(
+                                SettingsPage.Input, Icons.Rounded.Keyboard,
+                                if (usesPrivilegedInput) {
+                                    val method = when (inputMethod) {
+                                        "shizuku" -> "Shizuku"
+                                        "root" -> "Root"
+                                        else -> if (rootGranted && !shizukuAvailable) "Root" else "Shizuku"
+                                    }
+                                    "$method · ${if (pointerDevice == PointerDevice.STYLUS) "Stylus" else "Mouse"}"
+                                } else {
+                                    "Accessibility · Cursor ${if (showCursor) "on" else "off"}"
+                                },
+                            ),
+                            SettingsTileData(
+                                SettingsPage.Security, Icons.Rounded.VerifiedUser,
+                                if (fingerprints.isEmpty()) "No trusted servers" else
+                                    "${fingerprints.size} trusted server${if (fingerprints.size != 1) "s" else ""}",
+                            ),
+                            SettingsTileData(
+                                SettingsPage.Updates, Icons.Rounded.SystemUpdate,
+                                if (installSource == InstallSource.FDROID) "v$versionName" else
+                                    "v$versionName · Pre-release ${if (receivePrereleases) "on" else "off"}",
+                            ),
+                            SettingsTileData(SettingsPage.Help, Icons.Rounded.Info, "Logs, issues, GitHub"),
+                        )
+                        // A non-lazy grid: two tiles per row, a lone last tile spans the full width.
+                        tiles.chunked(2).forEach { rowTiles ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowTiles.forEach { tile ->
+                                    SettingsTile(
+                                        tile = tile,
+                                        onClick = { pageName = tile.page.name },
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    )
+                                }
+                            }
+                        }
+                        // A broken cursor setup would otherwise hide inside the Input page.
+                        if (cursorBroken) overlayNotice()
+
+                        SectionHeader("Appearance")
+                        SettingsGroup {
+                            row { shapes ->
+                                SegmentedListItem(
+                                    shapes = shapes,
+                                    leadingContent = {
+                                        CircularAvatar(
+                                            icon = Icons.Rounded.Palette,
+                                            size = 40.dp,
+                                            iconSize = 22.dp,
+                                            backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        )
+                                    },
+                                    supportingContent = {
+                                        ConnectedChoiceRow(
+                                            options = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark"),
+                                            selected = themeMode,
+                                            onSelect = onThemeModeChange,
+                                            modifier = Modifier.padding(top = 8.dp),
+                                        )
+                                    },
+                                ) {
+                                    Text("Theme")
+                                }
+                            }
+                        }
+
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Person,
+                                    title = "Anas Vhora",
+                                    subtitle = "Author · Connect & socials",
+                                    shapes = shapes,
+                                    onClick = { showAuthorDialog = true }
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 20.dp, bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Made with ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = "Love",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = " by",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284") }) {
+                                    Text("Anas Vhora")
+                                }
+                                Text(
+                                    text = "&",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }) {
+                                    Text("input-leaf contributors")
+                                }
+                            }
+                        }
                     }
-                    Text(
-                        text = "&",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }) {
-                        Text("input-leaf contributors")
+                    SettingsPage.Connection -> {
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.PlayArrow,
+                                    title = "Auto-connect on launch",
+                                    checked = autoConnect,
+                                    onCheckedChange = onAutoConnectChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Lock,
+                                    title = "Connection security",
+                                    subtitle = when (connectionTransportPolicy) {
+                                        ConnectionTransportPolicy.AUTO -> "Auto (recommended)"
+                                        ConnectionTransportPolicy.TLS_ONLY -> "TLS only"
+                                        ConnectionTransportPolicy.PLAIN_ONLY -> "Plain only"
+                                    },
+                                    shapes = shapes,
+                                    onClick = { showTransportPolicyDialog = true }
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Sync,
+                                    title = "Keep reconnecting",
+                                    subtitle = "Reconnect after a drop. Pauses with no Wi-Fi or hotspot.",
+                                    checked = keepReconnecting,
+                                    onCheckedChange = onKeepReconnectingChange,
+                                    shapes = shapes,
+                                )
+                            }
+                        }
+                    }
+                    SettingsPage.Input -> {
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Keyboard,
+                                    title = "Input method",
+                                    subtitle = when (inputMethod) {
+                                        "shizuku" -> "Shizuku"
+                                        "root" -> "Root"
+                                        "accessibility" -> "Accessibility"
+                                        else -> "Auto (Shizuku, then root, then Accessibility)"
+                                    },
+                                    shapes = shapes,
+                                    onClick = { showInputMethodDialog = true }
+                                )
+                            }
+                            if (usesPrivilegedInput) row { shapes ->
+                                SegmentedListItem(
+                                    shapes = shapes,
+                                    leadingContent = {
+                                        CircularAvatar(
+                                            icon = Icons.Rounded.Mouse,
+                                            size = 40.dp,
+                                            iconSize = 22.dp,
+                                            backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        )
+                                    },
+                                    supportingContent = {
+                                        ConnectedChoiceRow(
+                                            options = listOf(
+                                                PointerDevice.MOUSE to "Mouse",
+                                                PointerDevice.STYLUS to "Stylus",
+                                            ),
+                                            selected = pointerDevice,
+                                            onSelect = onPointerDeviceChange,
+                                            modifier = Modifier.padding(top = 8.dp),
+                                        )
+                                    },
+                                ) {
+                                    Text("Pointer device")
+                                }
+                            }
+                            if (usesPrivilegedInput) row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Link,
+                                    title = "Keep mouse and keyboard attached",
+                                    subtitle = "Apps stop reloading, but the on-screen keyboard stays hidden while connected.",
+                                    checked = keepDevicesAttached,
+                                    onCheckedChange = onKeepDevicesAttachedChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.SwipeVertical,
+                                    title = "Scroll speed",
+                                    subtitle = ScrollSpeed.label(scrollSpeed),
+                                    shapes = shapes,
+                                    onClick = { showScrollSpeedDialog = true },
+                                )
+                            }
+                        }
+
+                        if (!usesPrivilegedInput) {
+                            SectionHeader("Cursor")
+                            if (!cursorAvailable) overlayNotice()
+                            SettingsGroup {
+                                row { shapes ->
+                                    SettingsSwitchRow(
+                                        icon = Icons.Rounded.Visibility,
+                                        title = "Show cursor overlay",
+                                        subtitle = if (cursorAvailable) "Display cursor when active" else "Needs overlay permission or Accessibility",
+                                        checked = showCursor,
+                                        onCheckedChange = onShowCursorChange,
+                                        enabled = cursorAvailable,
+                                        shapes = shapes,
+                                    )
+                                }
+                                if (showCursor && cursorAvailable) {
+                                    row { shapes ->
+                                        SettingsRow(
+                                            icon = Icons.Rounded.Brush,
+                                            title = "Cursor style",
+                                            subtitle = if (cursorLook.style == "leaf") {
+                                                "Input Leaf · ${cursorLook.size.label}"
+                                            } else {
+                                                "Android · ${cursorLook.fill.label} · ${cursorLook.size.label}"
+                                            },
+                                            shapes = shapes,
+                                            onClick = { showCursorStyleDialog = true }
+                                        )
+                                    }
+                                }
+                            }
+                            // The plain overlay sits below the notification panel; the Accessibility one does not.
+                            if (showCursor && cursorAvailable && !accessibilityAvailable) {
+                                val onAccessibilityShortcut: () -> Unit = {
+                                    try {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                NoticeCard(
+                                    icon = Icons.Rounded.Info,
+                                    title = "Cursor in notification panel",
+                                    body = "Enable Accessibility Service for cursor visibility over the notification shade.",
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    onClick = onAccessibilityShortcut,
+                                )
+                            }
+                        }
+                    }
+                    SettingsPage.Security -> {
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Fingerprint,
+                                    title = "This device's fingerprint",
+                                    subtitle = clientCertificateSummary?.let { summary ->
+                                        TlsFingerprintManager.formatFingerprint(summary.fingerprint.take(16)) + "…"
+                                    } ?: "Creating a certificate for this device…",
+                                    shapes = shapes,
+                                    onClick = { if (clientCertificateSummary != null) showLocalFingerprint = true },
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = { showRegenerateConfirm = true },
+                                            enabled = clientCertificateSummary != null,
+                                        ) {
+                                            Icon(Icons.Rounded.Refresh, contentDescription = "Regenerate certificate")
+                                        }
+                                    }
+                                )
+                            }
+                            row { shapes ->
+                                SettingsBadgeRow(
+                                    icon = Icons.Rounded.VerifiedUser,
+                                    title = "Trusted servers",
+                                    subtitle = if (fingerprints.isEmpty()) {
+                                        "No trusted servers"
+                                    } else {
+                                        "${fingerprints.size} trusted server${if (fingerprints.size != 1) "s" else ""}"
+                                    },
+                                    count = fingerprints.size.takeIf { it > 0 },
+                                    shapes = shapes,
+                                    onClick = { showTrustedServersSheet = true },
+                                )
+                            }
+                        }
+                    }
+                    SettingsPage.Updates -> {
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    title = "Check for updates",
+                                    subtitle = if (isCheckingUpdate) "Checking latest release…" else "v$versionName · $installSourceLabel",
+                                    shapes = shapes,
+                                    onClick = onCheckForUpdates,
+                                    trailingContent = if (isCheckingUpdate) {
+                                        { LoadingIndicator(Modifier.size(32.dp)) }
+                                    } else null
+                                )
+                            }
+                            // F-Droid builds are stable-only, so the choice would do nothing there.
+                            if (installSource != InstallSource.FDROID) {
+                                row { shapes ->
+                                    SettingsSwitchRow(
+                                        icon = Icons.Rounded.NewReleases,
+                                        title = "Get pre-release updates",
+                                        subtitle = "Try new builds early. You'll still get the stable release when it ships.",
+                                        checked = receivePrereleases,
+                                        onCheckedChange = onReceivePrereleasesChange,
+                                        shapes = shapes,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    SettingsPage.Help -> {
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Share,
+                                    title = "Share debug logs",
+                                    subtitle = "Recent app logs to attach to an issue. They include server addresses, never what you type or copy.",
+                                    shapes = shapes,
+                                    onClick = onShareLogs,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.BugReport,
+                                    title = "Report an issue",
+                                    subtitle = "GitHub issues & feature requests",
+                                    shapes = shapes,
+                                    onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/issues") }
+                                )
+                            }
+                            row { shapes ->
+                                SettingsRow(
+                                    painter = painterResource(id = R.drawable.ic_brand_github),
+                                    title = "GitHub repository",
+                                    subtitle = "anasvhora284/input-leaf",
+                                    shapes = shapes,
+                                    onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf") }
+                                )
+                            }
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Group,
+                                    title = "Contributors",
+                                    subtitle = "View contributors on GitHub",
+                                    shapes = shapes,
+                                    onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1074,5 +1145,90 @@ private fun openUrl(context: android.content.Context, url: String) {
         context.startActivity(intent)
     } catch (_: Exception) {
         Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show()
+    }
+}
+
+
+/** The pages reachable from the Settings hub; [title] doubles as the top bar title. */
+private enum class SettingsPage(val title: String) {
+    Connection("Connection"),
+    Input("Input"),
+    Security("Security"),
+    Updates("Updates"),
+    Help("Help & about"),
+}
+
+private class SettingsTileData(val page: SettingsPage, val icon: ImageVector, val summary: String)
+
+/** The hub's identity card: logo, name, version and the editable screen name. */
+@Composable
+private fun SettingsHeaderCard(versionName: String, screenName: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_splash_logo),
+                contentDescription = "Input Leaf Logo",
+                modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.large),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Input Leaf", style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(
+                    "v$versionName",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        screenName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        Icons.Rounded.Edit,
+                        contentDescription = "Edit screen name",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One category card on the hub: tonal icon, title and a live one-line summary. */
+@Composable
+private fun SettingsTile(tile: SettingsTileData, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            CircularAvatar(
+                icon = tile.icon,
+                size = 40.dp,
+                iconSize = 22.dp,
+                backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(tile.page.title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                tile.summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+            )
+        }
     }
 }
