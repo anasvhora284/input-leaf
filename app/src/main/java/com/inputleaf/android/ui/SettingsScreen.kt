@@ -289,16 +289,6 @@ fun SettingsScreen(
                                 )
                             }
                             row { shapes ->
-                                SettingsSwitchRow(
-                                    icon = Icons.Rounded.Sync,
-                                    title = "Keep reconnecting",
-                                    subtitle = "Reconnect after a drop. Pauses with no Wi-Fi or hotspot.",
-                                    checked = keepReconnecting,
-                                    onCheckedChange = onKeepReconnectingChange,
-                                    shapes = shapes,
-                                )
-                            }
-                            row { shapes ->
                                 SettingsRow(
                                     icon = Icons.Rounded.Lock,
                                     title = "Connection security",
@@ -309,6 +299,16 @@ fun SettingsScreen(
                                     },
                                     shapes = shapes,
                                     onClick = { showTransportPolicyDialog = true }
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Sync,
+                                    title = "Keep reconnecting",
+                                    subtitle = "Reconnect after a drop. Pauses with no Wi-Fi or hotspot.",
+                                    checked = keepReconnecting,
+                                    onCheckedChange = onKeepReconnectingChange,
+                                    shapes = shapes,
                                 )
                             }
                         }
