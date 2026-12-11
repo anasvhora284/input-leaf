@@ -786,11 +786,17 @@ class ConnectionService : Service() {
             var settle = false
             while (true) {
                 if (settle) delay(ReconnectWait.SETTLE_MS)
+                // Disconnect may land between the guard above and this loop starting.
+                if (session !== s || stopping || coordinator.isUserInitiatedDisconnect) {
+                    if (waitJob === coroutineContext[Job]) stopWaiting()
+                    return@launch
+                }
                 val up = withContext(Dispatchers.IO) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
                 waitText = ReconnectWait.text(s.label, up)
                 notifyState()
                 if (up) {
                     if (withContext(Dispatchers.IO) { ReconnectWait.isReachable(s.ip) }) {
+                        if (session !== s || stopping) return@launch
                         Log.i(TAG, "${s.ip} answers again, reconnecting")
                         connect(s.ip, s.screenName)
                         return@launch
