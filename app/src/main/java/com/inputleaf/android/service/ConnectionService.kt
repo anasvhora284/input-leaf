@@ -403,7 +403,9 @@ class ConnectionService : Service() {
                 is ConnectResult.RejectedByUser -> {
                     conn.close()
                     coordinator.onConnectRejected(generation)
-                    endOrWait()
+                    // Declined by the user: waiting would only ask again every few seconds.
+                    session = null
+                    dismissNotification()
                     onConnectionRejected?.invoke()
                 }
                 is ConnectResult.Failed -> {
@@ -415,7 +417,9 @@ class ConnectionService : Service() {
                             scheduleRetry(serverIp, screenName, action.delayMs, action.generation)
                         }
                         is ConnectFailureAction.Terminal -> {
-                            endOrWait()
+                            // Retrying can't fix a terminal failure, so stop instead of waiting.
+                            session = null
+                            dismissNotification()
                             onConnectionFailed?.invoke(action.reason, action.detail)
                         }
                         ConnectFailureAction.Ignore -> Unit
@@ -433,7 +437,8 @@ class ConnectionService : Service() {
                     scheduleRetry(serverIp, screenName, action.delayMs, action.generation)
                 }
                 is ConnectFailureAction.Terminal -> {
-                    endOrWait()
+                    session = null
+                    dismissNotification()
                     onConnectionFailed?.invoke(action.reason, action.detail)
                 }
                 ConnectFailureAction.Ignore -> Unit
