@@ -161,4 +161,12 @@ interface IInputInjector {
      * its own), for the in-app "Share debug logs".
      */
     String readLogs(int maxLines);
+
+    /**
+     * Put plain text on the device clipboard as com.android.shell with SystemUI's overlay
+     * suppressed, so a server clipboard change does not pop up "Copied" every time (#99).
+     * @return false when it could not (the hidden IClipboard call or root's shell helper failed), so the
+     *         caller falls back to writing the clip from the app
+     */
+    boolean writeClipboardText(String text);
 }

@@ -71,7 +71,9 @@ class ConnectionService : Service() {
     private var cursorOverlayEnabled = false
     private val clipboardSync = ClipboardSync { Log.w(TAG, it) }
     private val deviceClipboard by lazy {
-        DeviceClipboard(this, onRejected = { Log.w(TAG, it) }) {
+        DeviceClipboard(
+            this, writeAsShell = { injector?.writeClipboardText(it) ?: false }, onRejected = { Log.w(TAG, it) },
+        ) {
             lastAppClipTimestamp = getSystemService(ClipboardManager::class.java)
                 ?.primaryClipDescription?.timestamp ?: lastAppClipTimestamp
             Log.i(TAG, "Server clipboard applied")
@@ -537,6 +539,9 @@ class ConnectionService : Service() {
 
     /** Sends the device clipboard to the server if it changed while the cursor was here (#56). */
     private fun sendClipboardOnLeave(conn: InputLeapConnection) {
+        // A server clip still being written (the root helper takes a moment) would make this
+        // read the old clip and send it back over what was just copied on the PC.
+        if (deviceClipboard.applying) return
         val text = injector?.readClipboardTextIfChanged() ?: readAppClipboardIfChanged()
         val toSend = clipboardSync.onLeave(text) ?: return
         runCatching { conn.sendClipboard(coordinator.enterSeqNum, toSend) }

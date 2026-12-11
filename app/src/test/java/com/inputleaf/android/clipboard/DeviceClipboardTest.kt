@@ -131,6 +131,45 @@ class DeviceClipboardTest {
         assertThat(cached.exists()).isTrue()
     }
 
+    @Test fun `text written as shell skips the app's own clipboard write`() = runTest {
+        val written = mutableListOf<String>()
+        var applied = 0
+        DeviceClipboard(context, writeAsShell = { written += it; true }, onApplied = { applied++ })
+            .apply(ClipboardContent(text = "from pc")) { true }
+        assertThat(written).containsExactly("from pc")
+        assertThat(applied).isEqualTo(1)
+        assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("keep me")
+    }
+
+    @Test fun `applying is set only while a server clip is being written`() = runTest {
+        lateinit var clipboard: DeviceClipboard
+        var duringWrite = false
+        clipboard = DeviceClipboard(context, writeAsShell = { duringWrite = clipboard.applying; true })
+        assertThat(clipboard.applying).isFalse()
+        clipboard.apply(ClipboardContent(text = "from pc")) { true }
+        assertThat(duringWrite).isTrue()
+        assertThat(clipboard.applying).isFalse()
+    }
+
+    @Test fun `text falls back to the app write when the shell write fails`() = runTest {
+        DeviceClipboard(context, writeAsShell = { false }).apply(ClipboardContent(text = "from pc")) { true }
+        assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("from pc")
+    }
+
+    @Test fun `a stale text clip is not written as shell`() = runTest {
+        val written = mutableListOf<String>()
+        DeviceClipboard(context, writeAsShell = { written += it; true }).apply(ClipboardContent(text = "late")) { false }
+        assertThat(written).isEmpty()
+    }
+
+    @Test fun `an image clip stays on the app write even with a shell writer`() = runTest {
+        val written = mutableListOf<String>()
+        DeviceClipboard(context, writeAsShell = { written += it; true })
+            .apply(ClipboardContent(text = "caption", bitmap = ByteBuffer.wrap(ClipboardFixtures.dib()))) { true }
+        assertThat(written).isEmpty()
+        assertThat(manager.primaryClip!!.getItemAt(0).uri).isNotNull()
+    }
+
     @Test fun `a rejected image reports its reason and preserves the old clipboard`() = runTest {
         val reasons = mutableListOf<String>()
         DeviceClipboard(context, onRejected = reasons::add)

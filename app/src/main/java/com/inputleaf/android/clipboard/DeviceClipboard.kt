@@ -15,19 +15,31 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.coroutineContext
 
-/** Converts received DIBs off the main thread and publishes Android image content URIs. */
+/**
+ * Converts received DIBs off the main thread and publishes Android image content URIs.
+ * Text-only clips go through [writeAsShell] first, which hides SystemUI's "Copied" popup
+ * (#99); when it returns false (no injector, or a failure) or the clip has an image, the
+ * app writes the clip itself.
+ */
 internal class DeviceClipboard(
     private val context: Context,
+    private val writeAsShell: (String) -> Boolean = { false },
     private val onRejected: (String) -> Unit = {},
     private val onApplied: () -> Unit = {},
 ) {
     private val directory get() = File(context.cacheDir, DIRECTORY)
+
+    /** True while a server clip is being written; reading the clipboard then would see the old one. */
+    @Volatile
+    var applying = false
+        private set
 
     suspend fun apply(content: ClipboardContent, isCurrent: () -> Boolean) {
         imageLock.withLock {
             if (!isCurrent()) return
             var imageFile: File? = null
             var published = false
+            applying = true
             try {
                 val image = content.bitmap?.let { DibImage.decode(it, onRejected) }
                 coroutineContext.ensureActive()
@@ -45,8 +57,12 @@ internal class DeviceClipboard(
                 } else {
                     content.text?.let { ClipData.newPlainText("Input Leaf", it) } ?: return
                 }
+                val written = imageFile == null && content.text != null && isCurrent() &&
+                    withContext(Dispatchers.IO) { writeAsShell(content.text) }
                 withContext(Dispatchers.Main) {
-                    if (isCurrent()) {
+                    if (written) {
+                        onApplied()
+                    } else if (isCurrent()) {
                         val manager = context.getSystemService(ClipboardManager::class.java)
                         if (manager != null) {
                             manager.setPrimaryClip(clip)
@@ -58,6 +74,7 @@ internal class DeviceClipboard(
             } catch (error: OutOfMemoryError) {
                 throw IOException("Insufficient memory for clipboard image", error)
             } finally {
+                applying = false
                 if (published && imageFile != null) pruneImages(imageFile) else imageFile?.delete()
             }
         }

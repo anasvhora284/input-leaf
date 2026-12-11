@@ -3,12 +3,13 @@ package com.inputleaf.android.shizuku
 import android.content.ClipData
 import android.content.ClipDescription
 import android.os.IBinder
+import android.os.PersistableBundle
 import android.os.Process
 import android.util.Log
 import java.lang.reflect.Method
 
 /**
- * Reads the device clipboard from the injector process, which runs as shell or root.
+ * Reads (and writes text to) the device clipboard from the injector process, which runs as shell or root.
  * Android 10+ blocks background apps from reading it, but shell holds
  * READ_CLIPBOARD_IN_BACKGROUND, so this is how the phone's clipboard reaches the server
  * in Shizuku and root mode (#56).
@@ -57,6 +58,24 @@ internal object ClipboardAccess {
     }
 
     /**
+     * Writes [text] as com.android.shell with SystemUI's overlay suppressed (#99): SystemUI
+     * skips its "Copied" popup (Android 13+) for a shell-sourced clip carrying
+     * [SUPPRESS_OVERLAY]. Android checks that the caller owns the package it names, which
+     * uid 0 does not for shell, so root hands the write to a shell helper instead.
+     * Only text: an image's content:// URI would need a grant to shell as well.
+     */
+    fun writeText(text: String): Boolean {
+        if (Process.myUid() == 0) return ShellClipboardReader.write(text)
+        val service = clipboard ?: return false
+        val clip = ClipData.newPlainText("Input Leaf", text)
+        clip.description.extras = PersistableBundle().apply { putBoolean(SUPPRESS_OVERLAY, true) }
+        return runCatching {
+            val method = service.javaClass.methods.first { it.name == "setPrimaryClip" }
+            method.invoke(service, *arguments(method, clip))
+        }.onFailure { Log.w(TAG, "Could not write the clipboard as shell", it) }.isSuccess
+    }
+
+    /**
      * Reading a clip makes Android grant its content:// links to the reader, and if that
      * fails it clears the whole clipboard (seen with Gboard's image clips). Only text goes
      * to the server anyway, so other clips are left alone.
@@ -71,11 +90,12 @@ internal object ClipboardAccess {
         method.invoke(service, *arguments(method))
     }.getOrNull()
 
-    internal fun arguments(method: Method): Array<Any?> {
+    internal fun arguments(method: Method, clip: ClipData? = null): Array<Any?> {
         var strings = 0
         var ints = 0
         return method.parameterTypes.map { type ->
             when (type) {
+                ClipData::class.java -> clip
                 String::class.java -> if (strings++ == 0) SHELL_PACKAGE else null
                 Int::class.javaPrimitiveType -> if (ints++ == 0) Process.myUid() / PER_USER_RANGE else 0
                 else -> null
@@ -88,6 +108,8 @@ internal object ClipboardAccess {
     // Android checks the background-read permission by package; as "root" the description
     // was refused too. Naming shell is safe for the description, never for the clip.
     private const val SHELL_PACKAGE = "com.android.shell"
+
+    private const val SUPPRESS_OVERLAY = "com.android.systemui.SUPPRESS_CLIPBOARD_OVERLAY"
 
     private const val PER_USER_RANGE = 100_000
 }
