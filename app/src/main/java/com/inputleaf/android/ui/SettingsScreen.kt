@@ -276,6 +276,56 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Person,
+                                    title = "Anas Vhora",
+                                    subtitle = "Author · Connect & socials",
+                                    shapes = shapes,
+                                    onClick = { showAuthorDialog = true }
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 20.dp, bottom = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Made with ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = "Love",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = " by",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284") }) {
+                                    Text("Anas Vhora")
+                                }
+                                Text(
+                                    text = "&",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }) {
+                                    Text("input-leaf contributors")
+                                }
+                            }
+                        }
                     }
                     SettingsPage.Connection -> {
                         SettingsGroup {
@@ -532,54 +582,6 @@ fun SettingsScreen(
                                     shapes = shapes,
                                     onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }
                                 )
-                            }
-                            row { shapes ->
-                                SettingsRow(
-                                    icon = Icons.Rounded.Person,
-                                    title = "Author info",
-                                    subtitle = "Anas Vhora · Connect & Socials",
-                                    shapes = shapes,
-                                    onClick = { showAuthorDialog = true }
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 20.dp, bottom = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Made with ",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.Favorite,
-                                    contentDescription = "Love",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = " by",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284") }) {
-                                    Text("Anas Vhora")
-                                }
-                                Text(
-                                    text = "&",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                TextButton(onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/graphs/contributors") }) {
-                                    Text("input-leaf contributors")
-                                }
                             }
                         }
                     }
