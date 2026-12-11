@@ -69,7 +69,9 @@ object ClipboardHelperMain {
     @JvmStatic
     fun main(args: Array<String>) {
         if (args.firstOrNull() == WRITE) {
-            exitProcess(if (ClipboardAccess.writeText(System.`in`.bufferedReader().readText())) 0 else 1)
+            // Empty means su dropped stdin: refuse rather than wipe the clipboard, so the app writes it.
+            val text = System.`in`.bufferedReader().readText()
+            exitProcess(if (text.isNotEmpty() && ClipboardAccess.writeText(text)) 0 else 1)
         }
         val text = ClipboardAccess.readClipText()
         println(ClipboardHelperOutput.encode(text))
