@@ -35,10 +35,10 @@ interface InputInjector {
     fun writeClipboardText(text: String): Boolean = false
 
     /**
-     * Privileged HID only. [enabled] presents an absolute pen instead of the relative mouse.
-     * A live session closes the current device and opens the other one.
+     * Privileged HID only. Picks the relative mouse, the absolute pen, or no pointer device
+     * ([PointerDevice.SIMPLE]). A live session closes the current device and switches.
      */
-    fun setAbsolutePointer(enabled: Boolean) {}
+    fun setPointerDevice(device: PointerDevice) {}
 
     /** Cursor entered at (x, y) in screen coords — snap the native pointer there. */
     fun onHidMouseEnter(x: Int, y: Int) {}

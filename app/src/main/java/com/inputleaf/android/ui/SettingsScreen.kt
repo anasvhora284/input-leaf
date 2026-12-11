@@ -142,7 +142,9 @@ fun SettingsScreen(
     // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
     val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
         (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
-    val cursorBroken = !usesPrivilegedInput && !cursorAvailable
+    // Simple pointer has no HID device, so Input Leaf's own overlay cursor is drawn.
+    val usesOverlayCursor = !usesPrivilegedInput || pointerDevice == PointerDevice.SIMPLE
+    val cursorBroken = usesOverlayCursor && !cursorAvailable
 
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let(SettingsPage::valueOf)
@@ -215,7 +217,11 @@ fun SettingsScreen(
                                         "root" -> "Root"
                                         else -> if (rootGranted && !shizukuAvailable) "Root" else "Shizuku"
                                     }
-                                    "$method · ${if (pointerDevice == PointerDevice.STYLUS) "Stylus" else "Mouse"}"
+                                    "$method · ${when (pointerDevice) {
+                                        PointerDevice.STYLUS -> "Stylus"
+                                        PointerDevice.SIMPLE -> "Simple"
+                                        else -> "Mouse"
+                                    }}"
                                 } else {
                                     "Accessibility · Cursor ${if (showCursor) "on" else "off"}"
                                 },
@@ -391,15 +397,25 @@ fun SettingsScreen(
                                         )
                                     },
                                     supportingContent = {
-                                        ConnectedChoiceRow(
-                                            options = listOf(
-                                                PointerDevice.MOUSE to "Mouse",
-                                                PointerDevice.STYLUS to "Stylus",
-                                            ),
-                                            selected = pointerDevice,
-                                            onSelect = onPointerDeviceChange,
-                                            modifier = Modifier.padding(top = 8.dp),
-                                        )
+                                        Column {
+                                            ConnectedChoiceRow(
+                                                options = listOf(
+                                                    PointerDevice.MOUSE to "Mouse",
+                                                    PointerDevice.STYLUS to "Stylus",
+                                                    PointerDevice.SIMPLE to "Simple",
+                                                ),
+                                                selected = pointerDevice,
+                                                onSelect = onPointerDeviceChange,
+                                                modifier = Modifier.padding(top = 8.dp),
+                                            )
+                                            if (pointerDevice == PointerDevice.SIMPLE) {
+                                                Text(
+                                                    "Input Leaf draws its own cursor. Use this if the pointer jumps or misses the screen edges.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier.padding(top = 8.dp),
+                                                )
+                                            }
+                                        }
                                     },
                                 ) {
                                     Text("Pointer device")
@@ -426,7 +442,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (!usesPrivilegedInput) {
+                        if (usesOverlayCursor) {
                             SectionHeader("Cursor")
                             if (!cursorAvailable) overlayNotice()
                             SettingsGroup {

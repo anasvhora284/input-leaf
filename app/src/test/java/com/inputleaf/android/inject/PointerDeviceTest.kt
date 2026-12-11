@@ -13,6 +13,12 @@ class PointerDeviceTest {
     }
 
     @Test
+    fun `simple storage round trips`() {
+        assertThat(PointerDevice.fromStorage("simple")).isEqualTo(PointerDevice.SIMPLE)
+        assertThat(PointerDevice.SIMPLE.storageValue).isEqualTo("simple")
+    }
+
+    @Test
     fun `stylus storage round trips`() {
         assertThat(PointerDevice.fromStorage("stylus")).isEqualTo(PointerDevice.STYLUS)
         assertThat(PointerDevice.STYLUS.storageValue).isEqualTo("stylus")

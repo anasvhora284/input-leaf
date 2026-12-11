@@ -13,6 +13,7 @@ import com.inputleaf.android.inject.AltGrTracker
 import com.inputleaf.android.inject.InputInjector
 import com.inputleaf.android.inject.ScrollSpeed
 import com.inputleaf.android.inject.NativePointerState
+import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.inject.InputLeafIME
 import com.inputleaf.android.inject.KeyMapUtils
 import com.inputleaf.android.inject.KeysymAction
@@ -317,6 +318,14 @@ class ShizukuInputInjector internal constructor(
             return
         }
 
+        if (pointerDevice == PointerDevice.SIMPLE) {
+            // No HID pointer: tryHidMouse sees !hidMouse.attached and send() uses injectMotionEvent.
+            if (hidMouse.attached) setHidMouseAttached(false)
+            publishNativePointerState(NativePointerState.FALLBACK)
+            Log.i(TAG, "Simple pointer: no HID mouse, injectMotionEvent plus overlay cursor")
+            return
+        }
+
         if (hidMouse.attached) {
             publishNativePointerState(NativePointerState.ACTIVE)
             remote("Failed to snap HID mouse", Unit) { s ->
@@ -338,7 +347,7 @@ class ShizukuInputInjector internal constructor(
         hidMouse.beginAttach()
         publishNativePointerState(NativePointerState.PENDING)
         try {
-            if (absolutePointer && svc.openVirtualPen()) {
+            if (pointerDevice == PointerDevice.STYLUS && svc.openVirtualPen()) {
                 runCatching { svc.closeVirtualMouse() }
                 penActive = true
                 hidMouse.completeAttach(newDevice = newDevice)
@@ -524,15 +533,17 @@ class ShizukuInputInjector internal constructor(
     }
 
     /** User choice. The open device follows this the next time the pointer attaches. */
-    private var absolutePointer = false
+    private var pointerDevice = PointerDevice.MOUSE
     private var penActive = false
     private var penTip = false
     private var penBarrel = false
 
-    override fun setAbsolutePointer(enabled: Boolean) {
-        if (absolutePointer == enabled) return
-        val live = hidMouse.attached || hidMouse.phase == HidMouseState.AttachPhase.ATTACHING
-        absolutePointer = enabled
+    override fun setPointerDevice(device: PointerDevice) {
+        if (pointerDevice == device) return
+        // SIMPLE has no device but still publishes FALLBACK while a session is attached.
+        val live = hidMouse.attached || hidMouse.phase == HidMouseState.AttachPhase.ATTACHING ||
+            currentNativePointerState == NativePointerState.FALLBACK
+        pointerDevice = device
         if (!live) return
         val x = hidMouse.protocolX
         val y = hidMouse.protocolY

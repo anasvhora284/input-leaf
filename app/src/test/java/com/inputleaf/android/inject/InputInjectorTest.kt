@@ -25,7 +25,7 @@ class InputInjectorTest {
         injector.setOnNativePointerStateChanged(null)
         injector.updateScreenSize(1080, 2400)
         injector.updatePointerSpeed(2)
-        injector.setAbsolutePointer(true)
+        injector.setPointerDevice(PointerDevice.SIMPLE)
         injector.onHidMouseEnter(100, 200)
         injector.onHidMouseLeave()
         assertThat(injector.readClipboardTextIfChanged()).isNull()
