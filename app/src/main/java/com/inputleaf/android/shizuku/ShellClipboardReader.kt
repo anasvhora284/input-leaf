@@ -37,7 +37,9 @@ internal object ShellClipboardReader {
         val command = command(ClipboardHelperMain.WRITE) ?: return false
         return runCatching {
             val process = ProcessBuilder("su", "2000", "-c", command).start()
-            process.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            // Fed from its own thread so a helper that never reads can't outlast the timeout.
+            Thread { runCatching { process.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) } } }
+                .apply { isDaemon = true }.start()
             if (!process.waitFor(TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
                 process.destroy()
                 Log.w(TAG, "Clipboard helper timed out")

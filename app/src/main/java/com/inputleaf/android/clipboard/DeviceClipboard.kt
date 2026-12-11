@@ -29,11 +29,17 @@ internal class DeviceClipboard(
 ) {
     private val directory get() = File(context.cacheDir, DIRECTORY)
 
+    /** True while a server clip is being written; reading the clipboard then would see the old one. */
+    @Volatile
+    var applying = false
+        private set
+
     suspend fun apply(content: ClipboardContent, isCurrent: () -> Boolean) {
         imageLock.withLock {
             if (!isCurrent()) return
             var imageFile: File? = null
             var published = false
+            applying = true
             try {
                 val image = content.bitmap?.let { DibImage.decode(it, onRejected) }
                 coroutineContext.ensureActive()
@@ -68,6 +74,7 @@ internal class DeviceClipboard(
             } catch (error: OutOfMemoryError) {
                 throw IOException("Insufficient memory for clipboard image", error)
             } finally {
+                applying = false
                 if (published && imageFile != null) pruneImages(imageFile) else imageFile?.delete()
             }
         }

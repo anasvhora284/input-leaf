@@ -141,6 +141,16 @@ class DeviceClipboardTest {
         assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("keep me")
     }
 
+    @Test fun `applying is set only while a server clip is being written`() = runTest {
+        lateinit var clipboard: DeviceClipboard
+        var duringWrite = false
+        clipboard = DeviceClipboard(context, writeAsShell = { duringWrite = clipboard.applying; true })
+        assertThat(clipboard.applying).isFalse()
+        clipboard.apply(ClipboardContent(text = "from pc")) { true }
+        assertThat(duringWrite).isTrue()
+        assertThat(clipboard.applying).isFalse()
+    }
+
     @Test fun `text falls back to the app write when the shell write fails`() = runTest {
         DeviceClipboard(context, writeAsShell = { false }).apply(ClipboardContent(text = "from pc")) { true }
         assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("from pc")
