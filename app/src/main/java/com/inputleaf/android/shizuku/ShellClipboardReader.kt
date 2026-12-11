@@ -32,13 +32,17 @@ internal object ShellClipboardReader {
         }.onFailure { Log.w(TAG, "Clipboard helper failed", it) }.getOrNull()
     }
 
-    /** Writes [text] through the helper as shell, passing it on stdin; false on any failure. */
-    fun write(text: String): Boolean {
-        val command = command(ClipboardHelperMain.WRITE) ?: return false
+    /**
+     * Writes through the helper as shell: [text] on stdin, [uri] and [mimeType] as arguments
+     * (empty stdin is fine only with a uri); false on any failure.
+     */
+    fun write(text: String?, uri: String?, mimeType: String?): Boolean {
+        val command = (if (uri == null) command(ClipboardHelperMain.WRITE)
+        else command(ClipboardHelperMain.WRITE, "'$uri'", "'$mimeType'")) ?: return false
         return runCatching {
             val process = ProcessBuilder("su", "2000", "-c", command).start()
             // Fed from its own thread so a helper that never reads can't outlast the timeout.
-            Thread { runCatching { process.outputStream.use { it.write(text.toByteArray(Charsets.UTF_8)) } } }
+            Thread { runCatching { process.outputStream.use { it.write((text ?: "").toByteArray(Charsets.UTF_8)) } } }
                 .apply { isDaemon = true }.start()
             if (!process.waitFor(TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
                 process.destroy()
@@ -73,7 +77,10 @@ object ClipboardHelperMain {
         if (args.firstOrNull() == WRITE) {
             // Empty means su dropped stdin: refuse rather than wipe the clipboard, so the app writes it.
             val text = System.`in`.bufferedReader().readText()
-            exitProcess(if (text.isNotEmpty() && ClipboardAccess.writeText(text)) 0 else 1)
+            val uri = args.getOrNull(1)
+            val ok = (text.isNotEmpty() || uri != null) &&
+                ClipboardAccess.writeText(text.ifEmpty { null }, uri, args.getOrNull(2))
+            exitProcess(if (ok) 0 else 1)
         }
         val text = ClipboardAccess.readClipText()
         println(ClipboardHelperOutput.encode(text))

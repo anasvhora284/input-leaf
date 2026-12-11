@@ -2,6 +2,7 @@ package com.inputleaf.android.shizuku
 
 import android.content.ClipData
 import android.content.ClipDescription
+import android.net.Uri
 import android.os.IBinder
 import android.os.PersistableBundle
 import android.os.Process
@@ -62,12 +63,18 @@ internal object ClipboardAccess {
      * skips its "Copied" popup (Android 13+) for a shell-sourced clip carrying
      * [SUPPRESS_OVERLAY]. Android checks that the caller owns the package it names, which
      * uid 0 does not for shell, so root hands the write to a shell helper instead.
-     * Only text: an image's content:// URI would need a grant to shell as well.
+     * An image goes as [uri] (the app has granted shell read access to it) with [mimeType].
      */
-    fun writeText(text: String): Boolean {
-        if (Process.myUid() == 0) return ShellClipboardReader.write(text)
+    fun writeText(text: String?, uri: String? = null, mimeType: String? = null): Boolean {
+        if (text == null && uri == null) return false
+        if (Process.myUid() == 0) return ShellClipboardReader.write(text, uri, mimeType)
         val service = clipboard ?: return false
-        val clip = ClipData.newPlainText("Input Leaf", text)
+        val clip = if (uri == null) {
+            ClipData.newPlainText("Input Leaf", text)
+        } else {
+            val types = listOfNotNull(ClipDescription.MIMETYPE_TEXT_PLAIN.takeIf { text != null }, mimeType)
+            ClipData("Input Leaf", types.toTypedArray(), ClipData.Item(text, null, Uri.parse(uri)))
+        }
         clip.description.extras = PersistableBundle().apply { putBoolean(SUPPRESS_OVERLAY, true) }
         return runCatching {
             val method = service.javaClass.methods.first { it.name == "setPrimaryClip" }

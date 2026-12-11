@@ -31,8 +31,11 @@ interface InputInjector {
     /** Device clipboard text if it changed and this injector may read it; null otherwise. */
     fun readClipboardTextIfChanged(): String? = null
 
-    /** Writes [text] as shell without the "Copied" overlay (#99); false means the caller should write it. */
-    fun writeClipboardText(text: String): Boolean = false
+    /**
+     * Writes [text] and/or the image at [uri] ([mimeType]; shell must already be granted read
+     * access) as shell without the "Copied" overlay (#99); false means the caller should write it.
+     */
+    fun writeClipboard(text: String?, uri: String?, mimeType: String?): Boolean = false
 
     /**
      * Privileged HID only. Picks the relative mouse, the absolute pen, or no pointer device

@@ -408,7 +408,10 @@ class InputInjectorService : IInputInjector.Stub {
 
     override fun readClipboardTextIfChanged(): String? = ClipboardAccess.readTextIfChanged()
 
-    override fun writeClipboardText(text: String): Boolean = ClipboardAccess.writeText(text)
+    override fun writeClipboardText(text: String): Boolean = ClipboardAccess.writeText(text, null, null)
+
+    override fun writeClipboard(text: String?, uri: String?, mimeType: String?): Boolean =
+        ClipboardAccess.writeText(text, uri, mimeType)
     
     override fun onHidMouseEnter(x: Int, y: Int, maxX: Int, maxY: Int, pointerSpeed: Int) {
         synchronized(mouseLock) {

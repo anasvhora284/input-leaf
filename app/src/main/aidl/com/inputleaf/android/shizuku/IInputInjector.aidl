@@ -169,4 +169,10 @@ interface IInputInjector {
      *         caller falls back to writing the clip from the app
      */
     boolean writeClipboardText(String text);
+
+    /**
+     * Like [writeClipboardText] but also carries an image: [uri] is a content:// URI of [mimeType]
+     * the app has already granted to com.android.shell. [text] and [uri] may each be null, not both.
+     */
+    boolean writeClipboard(String text, String uri, String mimeType);
 }

@@ -29,7 +29,7 @@ class InputInjectorTest {
         injector.onHidMouseEnter(100, 200)
         injector.onHidMouseLeave()
         assertThat(injector.readClipboardTextIfChanged()).isNull()
-        assertThat(injector.writeClipboardText("text")).isFalse()
+        assertThat(injector.writeClipboard("text", null, null)).isFalse()
         assertThat(injector.privilegeKind()).isEqualTo(PrivilegeKind.NONE)
     }
 }

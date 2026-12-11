@@ -128,8 +128,10 @@ class ShizukuInputInjector internal constructor(
     override fun readClipboardTextIfChanged(): String? =
         runCatching { service?.readClipboardTextIfChanged() }.getOrNull()
 
-    override fun writeClipboardText(text: String): Boolean =
-        runCatching { service?.writeClipboardText(text) }.getOrNull() ?: false
+    override fun writeClipboard(text: String?, uri: String?, mimeType: String?): Boolean =
+        runCatching { service?.writeClipboard(text, uri, mimeType) }.getOrNull()
+            // A service started before this method existed throws; text can still use the old one.
+            ?: (uri == null && text != null && runCatching { service?.writeClipboardText(text) }.getOrNull() == true)
 
     private fun resetWheels() {
         wheelNotches.reset()
