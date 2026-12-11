@@ -18,7 +18,7 @@ import kotlin.coroutines.coroutineContext
 /**
  * Converts received DIBs off the main thread and publishes Android image content URIs.
  * Text-only clips go through [writeAsShell] first, which hides SystemUI's "Copied" popup
- * (#99); when it returns false (no injector, root, failure) or the clip has an image, the
+ * (#99); when it returns false (no injector, or a failure) or the clip has an image, the
  * app writes the clip itself.
  */
 internal class DeviceClipboard(

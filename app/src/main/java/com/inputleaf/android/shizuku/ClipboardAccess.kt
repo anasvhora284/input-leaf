@@ -60,13 +60,13 @@ internal object ClipboardAccess {
     /**
      * Writes [text] as com.android.shell with SystemUI's overlay suppressed (#99): SystemUI
      * skips its "Copied" popup (Android 13+) for a shell-sourced clip carrying
-     * [SUPPRESS_OVERLAY]. Not for root: Android checks that the caller owns the package it
-     * names, which uid 0 does not own for shell, so root keeps the app's own write.
+     * [SUPPRESS_OVERLAY]. Android checks that the caller owns the package it names, which
+     * uid 0 does not for shell, so root hands the write to a shell helper instead.
      * Only text: an image's content:// URI would need a grant to shell as well.
      */
     fun writeText(text: String): Boolean {
+        if (Process.myUid() == 0) return ShellClipboardReader.write(text)
         val service = clipboard ?: return false
-        if (Process.myUid() == 0) return false
         val clip = ClipData.newPlainText("Input Leaf", text)
         clip.description.extras = PersistableBundle().apply { putBoolean(SUPPRESS_OVERLAY, true) }
         return runCatching {
