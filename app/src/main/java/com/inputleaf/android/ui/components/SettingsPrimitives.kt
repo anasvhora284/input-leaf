@@ -5,6 +5,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Badge
@@ -65,8 +79,10 @@ fun SettingsRow(
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    help: (@Composable () -> Unit)? = null,
 ) = SettingsRowImpl(
     leadingContent = { RowIcon(icon) },
+    help = help,
     title = title,
     shapes = shapes,
     subtitle = subtitle,
@@ -149,6 +165,7 @@ fun SettingsSwitchRow(
     shapes: ListItemShapes,
     subtitle: String? = null,
     enabled: Boolean = true,
+    help: (@Composable () -> Unit)? = null,
 ) {
     SegmentedListItem(
         checked = checked,
@@ -157,7 +174,12 @@ fun SettingsSwitchRow(
         enabled = enabled,
         leadingContent = { RowIcon(icon) },
         supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                help?.invoke()
+                Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+            }
+        },
     ) {
         Text(title)
     }
@@ -212,10 +234,19 @@ private fun SettingsRowImpl(
     subtitle: String?,
     onClick: (() -> Unit)?,
     trailingContent: @Composable (() -> Unit)?,
+    help: (@Composable () -> Unit)? = null,
 ) {
     val supporting: (@Composable () -> Unit)? = subtitle?.let { { Text(it) } }
-    val trailing: (@Composable () -> Unit)? = trailingContent ?: onClick?.let {
+    val base: (@Composable () -> Unit)? = trailingContent ?: onClick?.let {
         { Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Navigate") }
+    }
+    val trailing: (@Composable () -> Unit)? = if (help == null) base else {
+        {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                help()
+                base?.invoke()
+            }
+        }
     }
     if (onClick != null) {
         SegmentedListItem(
@@ -232,5 +263,46 @@ private fun SettingsRowImpl(
             supportingContent = supporting,
             trailingContent = trailing,
         ) { Text(title) }
+    }
+}
+
+/**
+ * A small "?" button that opens a help dialog. [items] are (bold name, description) paragraphs;
+ * an empty name renders a plain paragraph.
+ */
+@Composable
+fun HelpButton(title: String, items: List<Pair<String, String>>) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(
+            Icons.Rounded.HelpOutline,
+            contentDescription = "About $title",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(title) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items.forEach { (name, body) ->
+                        Text(
+                            buildAnnotatedString {
+                                if (name.isNotEmpty()) {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(name) }
+                                    append(": ")
+                                }
+                                append(body)
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Got it") } },
+        )
     }
 }
