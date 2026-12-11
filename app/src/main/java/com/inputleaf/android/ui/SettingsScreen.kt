@@ -153,11 +153,16 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Shizuku and root move Android's own pointer: the overlay cursor and its look only
+            // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
+            val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
+                (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
+
             SectionHeader("Connection")
             SettingsGroup {
                 row { shapes ->
                     SettingsRow(
-                        icon = Icons.Rounded.Phone,
+                        icon = Icons.Rounded.Badge,
                         title = "Screen name",
                         subtitle = screenName,
                         shapes = shapes,
@@ -166,7 +171,7 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsSwitchRow(
-                        icon = Icons.Rounded.Build,
+                        icon = Icons.Rounded.PlayArrow,
                         title = "Auto-connect on launch",
                         checked = autoConnect,
                         onCheckedChange = onAutoConnectChange,
@@ -175,86 +180,31 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsSwitchRow(
-                        icon = Icons.Rounded.Refresh,
+                        icon = Icons.Rounded.Sync,
                         title = "Keep reconnecting",
-                        subtitle = "After a drop, keep waiting for your PC and reconnect when it's back. " +
-                            "Pauses while Wi-Fi and hotspot are off.",
+                        subtitle = "Reconnect after a drop. Pauses with no Wi-Fi or hotspot.",
                         checked = keepReconnecting,
                         onCheckedChange = onKeepReconnectingChange,
                         shapes = shapes,
                     )
                 }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Lock,
-                        title = "Connection security",
-                        subtitle = when (connectionTransportPolicy) {
-                            ConnectionTransportPolicy.AUTO -> "Auto (recommended)"
-                            ConnectionTransportPolicy.TLS_ONLY -> "TLS only"
-                            ConnectionTransportPolicy.PLAIN_ONLY -> "Plain only"
-                        },
-                        shapes = shapes,
-                        onClick = { showTransportPolicyDialog = true }
-                    )
-                }
+            }
+
+            SectionHeader("Input")
+            SettingsGroup {
                 row { shapes ->
                     SettingsRow(
                         icon = Icons.Rounded.Keyboard,
                         title = "Input method",
                         subtitle = when (inputMethod) {
-                            "shizuku" -> "Shizuku (ADB-level injection)"
-                            "root" -> "Root (su HID injection)"
-                            "accessibility" -> "Accessibility Service (overlay fallback)"
+                            "shizuku" -> "Shizuku"
+                            "root" -> "Root"
+                            "accessibility" -> "Accessibility"
                             else -> "Auto (Shizuku, then root, then Accessibility)"
                         },
                         shapes = shapes,
                         onClick = { showInputMethodDialog = true }
                     )
-                }
-            }
-
-            // Shizuku and root move Android's own pointer: the overlay cursor and its look only
-            // apply in Accessibility mode, and Mouse/Stylus only to the privileged HID devices.
-            val usesPrivilegedInput = (shizukuAvailable || rootGranted) &&
-                (inputMethod == "auto" || inputMethod == "shizuku" || inputMethod == "root")
-            SectionHeader("Display")
-            if (!usesPrivilegedInput && !cursorAvailable) {
-                NoticeCard(
-                    icon = Icons.Rounded.Warning,
-                    title = "Overlay or Accessibility required",
-                    body = "Grant overlay permission or enable Accessibility Service to show the cursor",
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    action = {
-                        TextButton(onClick = onRequestOverlayPermission) { Text("Grant Permission") }
-                    },
-                )
-            }
-            SettingsGroup {
-                if (!usesPrivilegedInput) row { shapes ->
-                    SettingsSwitchRow(
-                        icon = Icons.Rounded.Info,
-                        title = "Show cursor overlay",
-                        subtitle = if (cursorAvailable) "Display cursor when active" else "Needs overlay permission or Accessibility",
-                        checked = showCursor,
-                        onCheckedChange = onShowCursorChange,
-                        enabled = cursorAvailable,
-                        shapes = shapes,
-                    )
-                }
-                if (!usesPrivilegedInput && showCursor && cursorAvailable) {
-                    row { shapes ->
-                        SettingsRow(
-                            icon = Icons.Rounded.Edit,
-                            title = "Cursor style",
-                            subtitle = if (cursorLook.style == "leaf") {
-                                "Input Leaf · ${cursorLook.size.label}"
-                            } else {
-                                "Android · ${cursorLook.fill.label} · ${cursorLook.size.label}"
-                            },
-                            shapes = shapes,
-                            onClick = { showCursorStyleDialog = true }
-                        )
-                    }
                 }
                 if (usesPrivilegedInput) row { shapes ->
                     SegmentedListItem(
@@ -284,10 +234,9 @@ fun SettingsScreen(
                 }
                 if (usesPrivilegedInput) row { shapes ->
                     SettingsSwitchRow(
-                        icon = Icons.Rounded.Keyboard,
+                        icon = Icons.Rounded.Link,
                         title = "Keep mouse and keyboard attached",
-                        subtitle = "Attach once per connection instead of every time the cursor comes over. " +
-                            "Apps stop reloading their layout, but the on-screen keyboard stays hidden while connected.",
+                        subtitle = "Apps stop reloading, but the on-screen keyboard stays hidden while connected.",
                         checked = keepDevicesAttached,
                         onCheckedChange = onKeepDevicesAttachedChange,
                         shapes = shapes,
@@ -295,19 +244,86 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsRow(
-                        icon = Icons.Rounded.Mouse,
+                        icon = Icons.Rounded.SwipeVertical,
                         title = "Scroll speed",
                         subtitle = ScrollSpeed.label(scrollSpeed),
                         shapes = shapes,
                         onClick = { showScrollSpeedDialog = true },
                     )
                 }
+            }
+
+            if (!usesPrivilegedInput) {
+                SectionHeader("Cursor")
+                if (!cursorAvailable) {
+                    NoticeCard(
+                        icon = Icons.Rounded.Warning,
+                        title = "Overlay or Accessibility required",
+                        body = "Grant overlay permission or enable Accessibility Service to show the cursor",
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        action = {
+                            TextButton(onClick = onRequestOverlayPermission) { Text("Grant Permission") }
+                        },
+                    )
+                }
+                SettingsGroup {
+                    row { shapes ->
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.Visibility,
+                            title = "Show cursor overlay",
+                            subtitle = if (cursorAvailable) "Display cursor when active" else "Needs overlay permission or Accessibility",
+                            checked = showCursor,
+                            onCheckedChange = onShowCursorChange,
+                            enabled = cursorAvailable,
+                            shapes = shapes,
+                        )
+                    }
+                    if (showCursor && cursorAvailable) {
+                        row { shapes ->
+                            SettingsRow(
+                                icon = Icons.Rounded.Brush,
+                                title = "Cursor style",
+                                subtitle = if (cursorLook.style == "leaf") {
+                                    "Input Leaf · ${cursorLook.size.label}"
+                                } else {
+                                    "Android · ${cursorLook.fill.label} · ${cursorLook.size.label}"
+                                },
+                                shapes = shapes,
+                                onClick = { showCursorStyleDialog = true }
+                            )
+                        }
+                    }
+                }
+                // The plain overlay sits below the notification panel; the Accessibility one does not.
+                if (showCursor && cursorAvailable && !accessibilityAvailable) {
+                    val onAccessibilityShortcut: () -> Unit = {
+                        try {
+                            context.startActivity(
+                                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    NoticeCard(
+                        icon = Icons.Rounded.Info,
+                        title = "Cursor in notification panel",
+                        body = "Enable Accessibility Service for cursor visibility over the notification shade.",
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        onClick = onAccessibilityShortcut,
+                    )
+                }
+            }
+
+            SectionHeader("Appearance")
+            SettingsGroup {
                 row { shapes ->
                     SegmentedListItem(
                         shapes = shapes,
                         leadingContent = {
                             CircularAvatar(
-                                icon = Icons.Rounded.Settings,
+                                icon = Icons.Rounded.Palette,
                                 size = 40.dp,
                                 iconSize = 22.dp,
                                 backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -326,32 +342,25 @@ fun SettingsScreen(
                     }
                 }
             }
-            // The plain overlay sits below the notification panel; the Accessibility one does not.
-            if (!usesPrivilegedInput && showCursor && cursorAvailable && !accessibilityAvailable) {
-                val onAccessibilityShortcut: () -> Unit = {
-                    try {
-                        context.startActivity(
-                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                NoticeCard(
-                    icon = Icons.Rounded.Info,
-                    title = "Cursor in notification panel",
-                    body = "Enable Accessibility Service for cursor visibility over the notification shade.",
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    onClick = onAccessibilityShortcut,
-                )
-            }
 
             SectionHeader("Security")
             SettingsGroup {
                 row { shapes ->
                     SettingsRow(
-                        icon = Icons.Rounded.Badge,
+                        icon = Icons.Rounded.Lock,
+                        title = "Connection security",
+                        subtitle = when (connectionTransportPolicy) {
+                            ConnectionTransportPolicy.AUTO -> "Auto (recommended)"
+                            ConnectionTransportPolicy.TLS_ONLY -> "TLS only"
+                            ConnectionTransportPolicy.PLAIN_ONLY -> "Plain only"
+                        },
+                        shapes = shapes,
+                        onClick = { showTransportPolicyDialog = true }
+                    )
+                }
+                row { shapes ->
+                    SettingsRow(
+                        icon = Icons.Rounded.Fingerprint,
                         title = "This device's fingerprint",
                         subtitle = clientCertificateSummary?.let { summary ->
                             TlsFingerprintManager.formatFingerprint(summary.fingerprint.take(16)) + "…"
@@ -370,7 +379,7 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsBadgeRow(
-                        icon = Icons.Rounded.Lock,
+                        icon = Icons.Rounded.VerifiedUser,
                         title = "Trusted servers",
                         subtitle = if (fingerprints.isEmpty()) {
                             "No trusted servers"
@@ -384,7 +393,58 @@ fun SettingsScreen(
                 }
             }
 
-            SectionHeader("About & Community")
+            SectionHeader("Updates")
+            SettingsGroup {
+                row { shapes ->
+                    SettingsRow(
+                        icon = Icons.Rounded.SystemUpdate,
+                        title = "Check for updates",
+                        subtitle = if (isCheckingUpdate) "Checking latest release…" else "v$versionName · $installSourceLabel",
+                        shapes = shapes,
+                        onClick = onCheckForUpdates,
+                        trailingContent = if (isCheckingUpdate) {
+                            { LoadingIndicator(Modifier.size(32.dp)) }
+                        } else null
+                    )
+                }
+                // F-Droid builds are stable-only, so the choice would do nothing there.
+                if (installSource != InstallSource.FDROID) {
+                    row { shapes ->
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.NewReleases,
+                            title = "Get pre-release updates",
+                            subtitle = "Try new builds early. You'll still get the stable release when it ships.",
+                            checked = receivePrereleases,
+                            onCheckedChange = onReceivePrereleasesChange,
+                            shapes = shapes,
+                        )
+                    }
+                }
+            }
+
+            SectionHeader("Help & feedback")
+            SettingsGroup {
+                row { shapes ->
+                    SettingsRow(
+                        icon = Icons.Rounded.Share,
+                        title = "Share debug logs",
+                        subtitle = "Recent app logs to attach to an issue. They include server addresses, never what you type or copy.",
+                        shapes = shapes,
+                        onClick = onShareLogs,
+                    )
+                }
+                row { shapes ->
+                    SettingsRow(
+                        icon = Icons.Rounded.BugReport,
+                        title = "Report an issue",
+                        subtitle = "GitHub issues & feature requests",
+                        shapes = shapes,
+                        onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/issues") }
+                    )
+                }
+            }
+
+            SectionHeader("About")
             SettingsGroup {
                 row { shapes ->
                     SegmentedListItem(
@@ -417,33 +477,8 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsRow(
-                        icon = Icons.Rounded.Sync,
-                        title = "Check for updates",
-                        subtitle = if (isCheckingUpdate) "Checking latest release…" else "v$versionName · $installSourceLabel",
-                        shapes = shapes,
-                        onClick = onCheckForUpdates,
-                        trailingContent = if (isCheckingUpdate) {
-                            { LoadingIndicator(Modifier.size(32.dp)) }
-                        } else null
-                    )
-                }
-                // F-Droid builds are stable-only, so the choice would do nothing there.
-                if (installSource != InstallSource.FDROID) {
-                    row { shapes ->
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.Sync,
-                            title = "Get pre-release updates",
-                            subtitle = "Try new builds early. You'll still get the stable release when it ships.",
-                            checked = receivePrereleases,
-                            onCheckedChange = onReceivePrereleasesChange,
-                            shapes = shapes,
-                        )
-                    }
-                }
-                row { shapes ->
-                    SettingsRow(
                         painter = painterResource(id = R.drawable.ic_brand_github),
-                        title = "GitHub Repository",
+                        title = "GitHub repository",
                         subtitle = "anasvhora284/input-leaf",
                         shapes = shapes,
                         onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf") }
@@ -460,30 +495,8 @@ fun SettingsScreen(
                 }
                 row { shapes ->
                     SettingsRow(
-                        icon = Icons.Rounded.BugReport,
-                        title = "Report an Issue",
-                        subtitle = "GitHub issues & feature requests",
-                        shapes = shapes,
-                        onClick = { openUrl(context, "https://github.com/anasvhora284/input-leaf/issues") }
-                    )
-                }
-                row { shapes ->
-                    SettingsRow(
-                        icon = Icons.Rounded.Share,
-                        title = "Share debug logs",
-                        subtitle = "Recent app logs to attach to an issue. They include server addresses, never what you type or copy.",
-                        shapes = shapes,
-                        onClick = onShareLogs,
-                    )
-                }
-            }
-
-            SectionHeader("Developer")
-            SettingsGroup {
-                row { shapes ->
-                    SettingsRow(
                         icon = Icons.Rounded.Person,
-                        title = "Author Info",
+                        title = "Author info",
                         subtitle = "Anas Vhora · Connect & Socials",
                         shapes = shapes,
                         onClick = { showAuthorDialog = true }
