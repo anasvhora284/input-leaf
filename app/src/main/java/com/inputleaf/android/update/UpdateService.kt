@@ -69,6 +69,15 @@ object UpdateService {
 
     private val RELEASES = listOf(
         VersionChangelog(
+            versionName = "1.4.8",
+            versionCode = 20,
+            highlights = listOf(
+                "Shizuku and root: Android's \"Copied\" popup no longer appears every time your PC's clipboard arrives.",
+                "New \"Keep reconnecting\" switch: after a drop, Input Leaf waits for your PC and reconnects when it's back. It pauses while Wi-Fi and hotspot are both off.",
+                "Settings are now grouped into cards, each opening its own page.",
+            ),
+        ),
+        VersionChangelog(
             versionName = "1.4.7",
             versionCode = 19,
             highlights = listOf(
@@ -383,7 +392,7 @@ internal fun versionNameFrom(packageInfo: PackageInfo?): String =
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 18L
+    if (packageInfo == null) return 20L
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {
