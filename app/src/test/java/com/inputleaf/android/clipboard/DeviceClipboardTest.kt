@@ -159,6 +159,16 @@ class DeviceClipboardTest {
         assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("from pc")
     }
 
+    @Test fun `a clip superseded after it started is written by neither shell nor app`() = runTest {
+        var checks = 0
+        var shellWrites = 0
+        DeviceClipboard(context, writeAsShell = { _, _, _ -> shellWrites++; true })
+            .apply(ClipboardContent(text = "late")) { ++checks == 1 }
+        assertThat(checks).isEqualTo(2)
+        assertThat(shellWrites).isEqualTo(0)
+        assertThat(manager.primaryClip!!.getItemAt(0).text.toString()).isEqualTo("keep me")
+    }
+
     @Test fun `a stale text clip is not written as shell`() = runTest {
         val written = mutableListOf<String>()
         DeviceClipboard(context, writeAsShell = { text, _, _ -> written += text!!; true }).apply(ClipboardContent(text = "late")) { false }

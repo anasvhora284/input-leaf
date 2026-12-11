@@ -59,14 +59,16 @@ internal class DeviceClipboard(
                 } else {
                     content.text?.let { ClipData.newPlainText("Input Leaf", it) } ?: return
                 }
-                written = isCurrent() && withContext(Dispatchers.IO) {
+                // A clip superseded during conversion is neither written as shell nor by the app.
+                val current = isCurrent()
+                written = current && withContext(Dispatchers.IO) {
                     if (uri != null) context.grantUriPermission(SHELL, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     writeAsShell(content.text, uri?.toString(), uri?.let { IMAGE_MIME })
                 }
                 withContext(Dispatchers.Main) {
                     if (written) {
                         onApplied()
-                    } else if (isCurrent()) {
+                    } else if (current && isCurrent()) {
                         val manager = context.getSystemService(ClipboardManager::class.java)
                         if (manager != null) {
                             manager.setPrimaryClip(clip)
