@@ -21,4 +21,9 @@ class ReconnectWaitTest {
         val closedPort = ServerSocket(0).use { it.localPort }
         assertThat(ReconnectWait.isReachable("127.0.0.1", closedPort)).isFalse()
     }
+
+    @Test fun `probes the default port when none is given`() {
+        // Nothing is expected on the protocol port of the build machine; either answer is valid.
+        ReconnectWait.isReachable("127.0.0.1")
+    }
 }
