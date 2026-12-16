@@ -70,12 +70,13 @@ object UpdateService {
     private val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.4.8",
-            versionCode = 21,
+            versionCode = 22,
             highlights = listOf(
                 "Shizuku and root: Android's \"Copied\" popup no longer appears every time your PC's clipboard arrives, for text and images.",
                 "New \"Simple\" pointer device: Input Leaf draws its own cursor, for phones where the virtual mouse jumps or misses the screen edges.",
                 "New \"Keep reconnecting\" switch: after a drop, Input Leaf waits for your PC and reconnects when it's back. It pauses while Wi-Fi and hotspot are both off.",
                 "Settings are now grouped into cards, each opening its own page, and the trickier options have a ? that explains them.",
+                "Shizuku and root: the Stylus pointer reaches the whole screen on Android 13 and older, and works when the screen is turned sideways.",
             ),
         ),
         VersionChangelog(
@@ -393,7 +394,7 @@ internal fun versionNameFrom(packageInfo: PackageInfo?): String =
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 21L
+    if (packageInfo == null) return 22L
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {

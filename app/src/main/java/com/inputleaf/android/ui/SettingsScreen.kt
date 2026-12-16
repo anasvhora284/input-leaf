@@ -451,7 +451,7 @@ fun SettingsScreen(
                                             "Pointer device",
                                             listOf(
                                                 "Mouse" to "a virtual mouse. Android draws its normal pointer and you get hover and right-click. Best on most phones.",
-                                                "Stylus" to "a virtual pen that jumps straight to the exact spot. Try it if Mouse drifts or feels too fast or slow.",
+                                                "Stylus" to "a virtual pen that jumps straight to the exact spot. Try it if Mouse drifts or feels too fast or slow. On Android 15 and older it acts like Simple while the screen is turned sideways.",
                                                 "Simple" to "no virtual mouse; Input Leaf draws its own cursor and sends clicks directly. Use it if the pointer jumps or misses the screen edges on your phone. Hover isn't available.",
                                                 "" to "The keyboard works the same in all three.",
                                             ),

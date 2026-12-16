@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
 import com.inputleaf.android.inject.AltGrTracker
 import com.inputleaf.android.inject.InputInjector
 import com.inputleaf.android.inject.ScrollSpeed
@@ -27,6 +28,7 @@ import com.inputleaf.android.privilege.PrivilegedUserServiceHost
 import com.inputleaf.android.privilege.ShizukuUserServiceHost
 import com.inputleaf.android.shizuku.uhid.HidMouse
 import com.inputleaf.android.shizuku.uhid.HidMouseState
+import com.inputleaf.android.shizuku.uhid.HidPen
 import com.inputleaf.android.shizuku.uhid.MouseEdgeAnchor
 import com.inputleaf.android.shizuku.uhid.MousePointerCompensation
 import com.inputleaf.android.shizuku.uhid.WheelNotchAccumulator
@@ -44,6 +46,8 @@ class ShizukuInputInjector internal constructor(
     screenWidth: Int,
     screenHeight: Int,
     private val host: PrivilegedUserServiceHost,
+    /** Surface.ROTATION_* of the default display, read live. */
+    private val displayRotation: () -> Int = { Surface.ROTATION_0 },
 ) : InputInjector {
     constructor(screenWidth: Int, screenHeight: Int) : this(
         screenWidth,
@@ -117,6 +121,7 @@ class ShizukuInputInjector internal constructor(
         screenWidth = width
         screenHeight = height
         hidMouse.resizeDisplay(pointerMaxX(), pointerMaxY())
+        reattachIfPointerChanged()
     }
 
     override fun setScrollSpeed(percent: Int) {
@@ -320,7 +325,8 @@ class ShizukuInputInjector internal constructor(
             return
         }
 
-        if (pointerDevice == PointerDevice.SIMPLE) {
+        attachedDevice = activeDevice()
+        if (attachedDevice == PointerDevice.SIMPLE) {
             // No HID pointer: tryHidMouse sees !hidMouse.attached and send() uses injectMotionEvent.
             if (hidMouse.attached) setHidMouseAttached(false)
             publishNativePointerState(NativePointerState.FALLBACK)
@@ -349,7 +355,7 @@ class ShizukuInputInjector internal constructor(
         hidMouse.beginAttach()
         publishNativePointerState(NativePointerState.PENDING)
         try {
-            if (pointerDevice == PointerDevice.STYLUS && svc.openVirtualPen()) {
+            if (attachedDevice == PointerDevice.STYLUS && svc.openVirtualPen()) {
                 runCatching { svc.closeVirtualMouse() }
                 penActive = true
                 hidMouse.completeAttach(newDevice = newDevice)
@@ -536,17 +542,37 @@ class ShizukuInputInjector internal constructor(
 
     /** User choice. The open device follows this the next time the pointer attaches. */
     private var pointerDevice = PointerDevice.MOUSE
+
+    /** What the current attach opened; [activeDevice] at that time. */
+    private var attachedDevice = PointerDevice.MOUSE
+
+    /** Before Android 16 the pen can't reach the whole turned screen, so Stylus acts as Simple. */
+    private fun activeDevice(): PointerDevice =
+        if (pointerDevice == PointerDevice.STYLUS && !HidPen.followsRotation() &&
+            displayRotation() != Surface.ROTATION_0
+        ) {
+            PointerDevice.SIMPLE
+        } else {
+            pointerDevice
+        }
+
     private var penActive = false
     private var penTip = false
     private var penBarrel = false
 
     override fun setPointerDevice(device: PointerDevice) {
-        if (pointerDevice == device) return
+        pointerDevice = device
+        reattachIfPointerChanged()
+    }
+
+    private fun reattachIfPointerChanged() {
+        val device = activeDevice()
+        if (device == attachedDevice) return
         // SIMPLE has no device but still publishes FALLBACK while a session is attached.
         val live = hidMouse.attached || hidMouse.phase == HidMouseState.AttachPhase.ATTACHING ||
             currentNativePointerState == NativePointerState.FALLBACK
-        pointerDevice = device
         if (!live) return
+        Log.i(TAG, "Pointer device $attachedDevice -> $device")
         val x = hidMouse.protocolX
         val y = hidMouse.protocolY
         remote("Failed to swap pointer device", Unit) { svc ->

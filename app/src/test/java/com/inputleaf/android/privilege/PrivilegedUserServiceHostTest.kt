@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.inputleaf.android.inject.AccessibilityInputInjector
+import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.shizuku.InjectorHandoffProvider
 import com.inputleaf.android.shizuku.StandaloneInjectorLauncher
 import com.topjohnwu.superuser.Shell
@@ -265,6 +266,8 @@ class PrivilegedUserServiceHostTest {
             .isEqualTo(PrivilegeKind.SHIZUKU)
         val created = PrivilegedInjectorFactory.create(context, 10, 20)
         assertThat(created.name).contains("Shizuku")
+        // Stylus before Android 15 reads the display rotation; not attached, so nothing swaps.
+        created.setPointerDevice(PointerDevice.STYLUS)
         val snapshot = PrivilegedInjectorFactory.currentSnapshot(object : RootAccess {
             override fun availability() = RootAvailability.GRANTED
             override fun requestAccess() = false
