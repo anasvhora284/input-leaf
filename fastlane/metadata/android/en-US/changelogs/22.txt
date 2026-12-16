@@ -1,0 +1,5 @@
+• Shizuku and root: no more "Copied" popup when your PC's clipboard arrives, for text and images
+• New "Simple" pointer for phones where the virtual mouse jumps or misses the screen edges
+• Stylus pointer now reaches the whole screen on Android 13 and older, and works in landscape
+• New "Keep reconnecting" switch: wait for your PC after a drop and reconnect when it's back
+• Settings are grouped into cards, and the trickier options have a ? that explains them
