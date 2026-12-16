@@ -4,8 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
+import android.view.Surface
 import com.inputleaf.android.shizuku.InputInjectorService
 import com.inputleaf.android.shizuku.ShizukuInputInjector
 import com.inputleaf.android.shizuku.StandaloneInjectorLauncher
@@ -159,7 +162,8 @@ internal object PrivilegedInjectorFactory {
         rootAccess: RootAccess = LibSuRootAccess,
     ): ShizukuInputInjector {
         val host = hostFor(context, kindFor(method, snapshot), rootAccess)
-        return ShizukuInputInjector(screenWidth, screenHeight, host)
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        return ShizukuInputInjector(screenWidth, screenHeight, host) { display?.rotation ?: Surface.ROTATION_0 }
     }
 
     fun kindFor(method: String, snapshot: PrivilegeSnapshot): PrivilegeKind {

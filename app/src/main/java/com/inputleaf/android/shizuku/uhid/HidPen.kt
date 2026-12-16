@@ -7,14 +7,18 @@ package com.inputleaf.android.shizuku.uhid
  * Report is five bytes: tip / barrel / in-range bits, then 16-bit absolute X and Y
  * scaled to 0..[LOGICAL_MAX].
  */
-internal class HidPen(private val sink: HidReportSink) {
+internal class HidPen(
+    private val sink: HidReportSink,
+    private val scalesPerAxis: Boolean = !scalesToLongSide(),
+) {
 
     fun report(x: Int, y: Int, maxX: Int, maxY: Int, inRange: Boolean, tip: Boolean, barrel: Boolean): Boolean {
-        // Android maps both raw axes onto the longer display side with one scale.
-        // Scaling X by the width alone lands the pointer about 2x too far right.
+        // Android 14+ maps both raw axes onto the longer display side with one scale;
+        // scaling X by the width alone lands the pointer about 2x too far right there.
+        // Android 13 and older scale each axis to its own side, so one scale stops X at 45%.
         val extent = maxOf(maxX, maxY)
-        val sx = scale(x, extent)
-        val sy = scale(y, extent)
+        val sx = scale(x, if (scalesPerAxis) maxX else extent)
+        val sy = scale(y, if (scalesPerAxis) maxY else extent)
         val bits = (if (tip) 0x01 else 0) or (if (barrel) 0x02 else 0) or (if (inRange) 0x04 else 0)
         val report = byteArrayOf(
             bits.toByte(),
@@ -29,6 +33,16 @@ internal class HidPen(private val sink: HidReportSink) {
 
     companion object {
         const val LOGICAL_MAX = 32767
+
+        /** Android 14+ maps both raw axes onto the display's longer side; 13 and older use one side per axis. */
+        fun scalesToLongSide(sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean = sdk >= 34
+
+        /**
+         * Measured on Android 13, 14 and 16: only 16 keeps the pen on the screen when it is
+         * turned; 13 and 14 leave it in the natural orientation, so it covers part of the
+         * screen (#104). Android 15 wasn't measured, so it takes the safe path too.
+         */
+        fun followsRotation(sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean = sdk >= 36
 
         /**
          * Generic Desktop / Pointer. hid-input's low usage byte 0x01 sets INPUT_PROP_POINTER.
