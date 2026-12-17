@@ -5,7 +5,8 @@ import kotlin.math.roundToInt
 
 /**
  * Open-loop inverse of AOSP Android 16 [CurvedVelocityControl], using [PointerVelocityModel]
- * to predict each report. There is no feedback from the real pointer.
+ * to predict each report. There is no feedback from the real pointer. Android 15 and older
+ * use AOSP's older VelocityControl instead ([legacyAcceleration], #104).
  */
 internal object MousePointerCompensation {
 
@@ -33,6 +34,38 @@ internal object MousePointerCompensation {
             field = if (value.isFinite() && value > 0.0) value else 1.0
         }
 
+    /**
+     * True on Android before 16, which scales a mouse by `2^(pointerSpeed/4)` and speeds it up
+     * linearly from 1x at 500 px/s to 3x at 3000 px/s. Measured on Android 13 and 14 emulators
+     * (1.0 px/count at speed 0, 2.38 at +5, 0.42 at -5). Set once the injector knows the device.
+     */
+    @Volatile
+    var legacyAcceleration: Boolean = false
+
+    /** Android 16 introduced the curved pointer acceleration; Android 15 is unmeasured and treated as legacy. */
+    fun usesLegacyAcceleration(sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean = sdk < 36
+
+    private const val LEGACY_LOW_PX_PER_S = 500.0
+    private const val LEGACY_HIGH_PX_PER_S = 3000.0
+    private const val LEGACY_MAX_ACCELERATION = 3.0
+
+    private fun legacyScale(settingsSpeed: Int): Double =
+        cursorScale * Math.pow(2.0, settingsSpeed.coerceIn(-7, 7) / 4.0)
+
+    /** AOSP's VelocityControl: pixels per count at [speedPxPerS] for a pointer speed (-7..7). */
+    internal fun legacyGain(speedPxPerS: Double, settingsSpeed: Int): Double {
+        val scale = Math.pow(2.0, settingsSpeed.coerceIn(-7, 7) / 4.0)
+        val speed = if (speedPxPerS.isNaN()) 0.0 else speedPxPerS * scale
+        val boost = when {
+            speed >= LEGACY_HIGH_PX_PER_S -> LEGACY_MAX_ACCELERATION
+            speed > LEGACY_LOW_PX_PER_S ->
+                1.0 + (speed - LEGACY_LOW_PX_PER_S) / (LEGACY_HIGH_PX_PER_S - LEGACY_LOW_PX_PER_S) *
+                    (LEGACY_MAX_ACCELERATION - 1.0)
+            else -> 1.0
+        }
+        return cursorScale * scale * boost
+    }
+
     private data class CurveSegment(
         val maxSpeedMmPerS: Double,
         val baseGain: Double,
@@ -41,7 +74,8 @@ internal object MousePointerCompensation {
 
     /** Pixels per HID count at low speed, for a settings pointer speed (-7..7). */
     fun firstSegmentGain(settingsSpeed: Int): Double =
-        cursorScale * segmentBaseGainFromEffectiveSpeed(settingsSpeed)
+        if (legacyAcceleration) legacyScale(settingsSpeed)
+        else cursorScale * segmentBaseGainFromEffectiveSpeed(settingsSpeed)
 
     /** Sensitivity scale factor for a pointer speed (-7..7). */
     internal fun commonFactorFromEffectiveSpeed(effectiveSpeed: Int): Double {

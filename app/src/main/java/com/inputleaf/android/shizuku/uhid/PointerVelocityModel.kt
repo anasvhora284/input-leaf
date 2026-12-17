@@ -32,8 +32,12 @@ internal class PointerVelocityModel {
         val list = samplesAfter(tNs, dx, dy)
         val vx = velocity(list) { it.x }
         val vy = velocity(list) { it.y }
-        val speedMmPerS = if (vx == null || vy == null) 0.0 else hypot(vx, vy) / MOUSE_CPI * MM_PER_INCH
-        val gain = MousePointerCompensation.gainForSpeedMmPerS(speedMmPerS, settingsSpeed)
+        val speedPxPerS = if (vx == null || vy == null) 0.0 else hypot(vx, vy)
+        val gain = if (MousePointerCompensation.legacyAcceleration) {
+            MousePointerCompensation.legacyGain(speedPxPerS, settingsSpeed)
+        } else {
+            MousePointerCompensation.gainForSpeedMmPerS(speedPxPerS / MOUSE_CPI * MM_PER_INCH, settingsSpeed)
+        }
         return dx * gain to dy * gain
     }
 

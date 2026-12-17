@@ -331,6 +331,7 @@ class InputInjectorService : IInputInjector.Stub {
             uhidMouseChannel = channel
             val hidMouse = HidMouse(channel)
             mouse = hidMouse
+            MousePointerCompensation.legacyAcceleration = MousePointerCompensation.usesLegacyAcceleration()
             val pending = mouseEnterWarp.pending
             if (pending != null || cursorScale == null) awaitAndroidDevice(MOUSE_DEVICE_NAME)
             // ponytail: read once per process; a display density change needs a reconnect.

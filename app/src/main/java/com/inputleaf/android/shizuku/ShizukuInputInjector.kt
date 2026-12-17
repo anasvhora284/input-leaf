@@ -372,6 +372,7 @@ class ShizukuInputInjector internal constructor(
                 // the cursor. Ask before publishing ATTACHED: a move handled in between
                 // planned from centre and sent the warp a second time (#88).
                 val daemonWarped = runCatching { svc.consumeEnterWarpApplied() }.getOrDefault(false)
+                MousePointerCompensation.legacyAcceleration = MousePointerCompensation.usesLegacyAcceleration()
                 runCatching { svc.cursorScale }.getOrNull()?.takeIf { it > 0.0 }
                     ?.let { MousePointerCompensation.cursorScale = it }
                 hidMouse.completeAttach(
