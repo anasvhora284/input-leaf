@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.inputleaf.android.R
@@ -94,7 +95,10 @@ fun MainScreen(
                         painter = painterResource(id = R.drawable.ic_splash_text),
                         contentDescription = "Input Leaf",
                         modifier = Modifier.height(32.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        // The wordmark PNG is white (made for the dark splash); tint it so it
+                        // shows on light themes too.
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
                     )
                 }
             )
