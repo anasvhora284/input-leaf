@@ -15,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.inputleaf.android.R
@@ -92,13 +92,17 @@ fun MainScreen(
             TopAppBar(
                 title = {
                     Image(
-                        painter = painterResource(id = R.drawable.ic_splash_text),
+                        // The wordmark PNG is white for dark themes; the dark copy keeps the green leaf on light ones.
+                        painter = painterResource(
+                            id = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
+                                R.drawable.ic_splash_text
+                            } else {
+                                R.drawable.ic_splash_text_dark
+                            },
+                        ),
                         contentDescription = "Input Leaf",
                         modifier = Modifier.height(32.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        // The wordmark PNG is white (made for the dark splash); tint it so it
-                        // shows on light themes too.
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
                 }
             )
