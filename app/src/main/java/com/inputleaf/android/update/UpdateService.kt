@@ -69,6 +69,14 @@ object UpdateService {
 
     private val RELEASES = listOf(
         VersionChangelog(
+            versionName = "1.4.9",
+            versionCode = 23,
+            highlights = listOf(
+                "Shizuku and root: the Mouse pointer lands where it should on Android 15 and older. It used to land at about half the distance and jump near the screen edges.",
+                "The Input Leaf title on the home screen is readable on light themes.",
+            ),
+        ),
+        VersionChangelog(
             versionName = "1.4.8",
             versionCode = 22,
             highlights = listOf(
@@ -394,7 +402,7 @@ internal fun versionNameFrom(packageInfo: PackageInfo?): String =
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 22L
+    if (packageInfo == null) return 23L
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {
