@@ -373,7 +373,7 @@ fun SettingsScreen(
                                 SettingsSwitchRow(
                                     icon = Icons.Rounded.Sync,
                                     title = "Keep reconnecting",
-                                    subtitle = "Reconnect after a drop. Pauses with no Wi-Fi or hotspot.",
+                                    subtitle = "Reconnect after a drop, over Wi-Fi, a tunnel or USB.",
                                     checked = keepReconnecting,
                                     onCheckedChange = onKeepReconnectingChange,
                                     shapes = shapes,

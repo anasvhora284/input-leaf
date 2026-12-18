@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.ServerInfo
+import com.inputleaf.android.network.ConnectionMethod
+import com.inputleaf.android.ui.components.icon
 import com.inputleaf.android.ui.components.CircularAvatar
 
 internal fun connectingServerIp(
@@ -55,11 +57,13 @@ fun ServerListItem(
     val colors = MaterialTheme.colorScheme
     val hasCustomName = server.name.isNotBlank() && server.name != server.ip
     val headline = if (hasCustomName) server.name else server.ip
+    val method = ConnectionMethod.of(server.ip)
+    val tag = if (method == ConnectionMethod.WIFI) "" else " • ${method.label}"
     val subtitle = when {
         isConnecting -> if (hasCustomName) "${server.ip} • Connecting…" else "Connecting… • Port ${server.port}"
         isConnected -> if (hasCustomName) "${server.ip} • Connected" else "Connected • Port ${server.port}"
         else -> if (hasCustomName) server.ip else "Port ${server.port}"
-    }
+    } + tag
 
     SegmentedListItem(
         onClick = { onServerClick(server) },
@@ -82,7 +86,7 @@ fun ServerListItem(
         },
         leadingContent = {
             CircularAvatar(
-                icon = Icons.Rounded.Computer,
+                icon = if (method == ConnectionMethod.WIFI) Icons.Rounded.Computer else method.icon,
                 size = 48.dp,
                 iconSize = 24.dp,
                 backgroundColor = if (isConnected) colors.primary else colors.secondaryContainer,
