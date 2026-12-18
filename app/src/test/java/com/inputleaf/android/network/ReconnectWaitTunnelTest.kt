@@ -17,6 +17,16 @@ class ReconnectWaitTunnelTest {
     }
 
     @Test
+    fun waitProbesTunnelAndUsbWithoutWifi() {
+        var asked = false
+        assertThat(ReconnectWait.networkUp("127.0.0.1") { asked = true; false }).isTrue()
+        assertThat(ReconnectWait.networkUp("100.104.6.109") { false }).isTrue()
+        assertThat(asked).isFalse()
+        assertThat(ReconnectWait.networkUp("192.168.1.20") { false }).isFalse()
+        assertThat(ReconnectWait.networkUp("192.168.1.20") { true }).isTrue()
+    }
+
+    @Test
     fun pausedTextMentionsTunnel() {
         assertThat(ReconnectWait.text("PC", false)).contains("tunnel")
     }

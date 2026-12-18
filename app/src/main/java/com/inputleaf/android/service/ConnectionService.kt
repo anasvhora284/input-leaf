@@ -146,7 +146,16 @@ class ConnectionService : Service() {
         prefs = AppPreferences(this)
         scope.launch {
             prefs.keepReconnecting.collect { on ->
-                if (on && session == null && connection != null) session = lastConnected
+                if (on) {
+                    if (session == null && connection != null) session = lastConnected
+                } else if (session != null) {
+                    // Switched off: a drop now just ends, and a wait already running stops.
+                    session = null
+                    if (waitJob != null) {
+                        stopWaiting()
+                        dismissNotification()
+                    }
+                }
             }
         }
         scope.launch(Dispatchers.IO) {
@@ -799,8 +808,9 @@ class ConnectionService : Service() {
                     if (waitJob === coroutineContext[Job]) stopWaiting()
                     return@launch
                 }
-                val up = ReconnectWait.isTunnelOrUsbHost(s.ip) ||
-                    withContext(Dispatchers.IO) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
+                val up = withContext(Dispatchers.IO) {
+                    ReconnectWait.networkUp(s.ip) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
+                }
                 waitText = ReconnectWait.text(s.label, up)
                 notifyState()
                 if (up) {

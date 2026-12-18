@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.ServerInfo
+import com.inputleaf.android.network.ConnectionProbe
 import com.inputleaf.android.network.ClientCertificateSummary
 import com.inputleaf.android.network.ClientCertificateValidationResult
 import com.inputleaf.android.network.ConnectResult
@@ -820,19 +821,11 @@ class MainViewModel @JvmOverloads constructor(
 
     fun addManualServer(ip: String) {
         val trimmed = ip.trim()
-        if (isValidServerAddress(trimmed)) {
+        if (ConnectionProbe.isValidAddress(trimmed)) {
             viewModelScope.launch { prefs.saveServer(trimmed) }
         }
     }
 
-    private fun isValidServerAddress(address: String): Boolean {
-        if (address.isBlank()) return false
-        val parts = address.split(".")
-        if (parts.size == 4 && parts.all { it.toIntOrNull()?.let { num -> num in 0..255 } == true }) {
-            return true
-        }
-        return address.matches(Regex("^[a-zA-Z0-9.-]+$"))
-    }
 
     override fun onCleared() {
         scanJob?.cancel()

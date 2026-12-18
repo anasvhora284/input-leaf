@@ -17,6 +17,10 @@ object ReconnectWait {
      * (Tailscale 100.64.0.0/10 or a `.ts.net` name). Those need no Wi-Fi address, so
      * the wait must not report "paused" just because the phone has none.
      */
+    /** Whether the wait can probe [host] now: tunnel and USB hosts don't need a local Wi-Fi address. */
+    fun networkUp(host: String, hasLocalAddress: () -> Boolean): Boolean =
+        isTunnelOrUsbHost(host) || hasLocalAddress()
+
     fun isTunnelOrUsbHost(host: String): Boolean {
         val h = host.trim().lowercase()
         if (h == "localhost" || h.endsWith(".ts.net")) return true

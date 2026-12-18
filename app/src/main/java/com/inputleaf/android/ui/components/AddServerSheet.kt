@@ -110,6 +110,8 @@ fun AddServerSheet(
     var method by remember { mutableStateOf(initialMethod) }
     var address by remember { mutableStateOf(if (initialMethod == ConnectionMethod.USB) "127.0.0.1" else "") }
     var test by remember { mutableStateOf<TestState>(TestState.Idle) }
+    val valid = ConnectionProbe.isValidAddress(address)
+    val invalid = address.isNotBlank() && !valid
 
     fun pick(m: ConnectionMethod) {
         method = m
@@ -183,7 +185,8 @@ fun AddServerSheet(
                 } else {
                     null
                 },
-                supportingText = { Text("Port 24800") },
+                isError = invalid,
+                supportingText = { Text(if (invalid) "Enter an IPv4 address or a name" else "Port 24800") },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
@@ -212,10 +215,11 @@ fun AddServerSheet(
                         test = TestState.Testing(host)
                         scope.launch {
                             val result = withContext(Dispatchers.IO) { ConnectionProbe.probe(host) }
-                            test = TestState.Done(host, m, result)
+                            // The address or method may have changed while the probe ran.
+                            if (address.trim() == host && method == m) test = TestState.Done(host, m, result)
                         }
                     },
-                    enabled = address.isNotBlank() && test !is TestState.Testing,
+                    enabled = valid && test !is TestState.Testing,
                     modifier = Modifier.weight(1f),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {
@@ -225,7 +229,7 @@ fun AddServerSheet(
                 }
                 Button(
                     onClick = { onSave(address.trim(), true) },
-                    enabled = address.isNotBlank(),
+                    enabled = valid,
                     modifier = Modifier.weight(1f),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {

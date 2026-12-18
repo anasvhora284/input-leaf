@@ -20,6 +20,11 @@
         android:name="android.software.leanback"
         android:required="false"/>
 
+    <!-- Lets the Add Server sheet offer an "Open Tailscale" button (package visibility, Android 11+). -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
+
     <application
         android:name=".InputLeafApplication"
         android:icon="@mipmap/ic_launcher"

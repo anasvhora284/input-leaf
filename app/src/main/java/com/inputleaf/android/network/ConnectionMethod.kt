@@ -42,6 +42,15 @@ data class SetupStep(val text: String, val command: String? = null)
 object ConnectionProbe {
     const val USB_COMMAND = "adb reverse tcp:24800 tcp:24800"
 
+    /** An IPv4 address or a host name; IPv6 literals aren't supported. */
+    fun isValidAddress(address: String): Boolean {
+        val a = address.trim()
+        if (a.isEmpty()) return false
+        val parts = a.split(".")
+        if (parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }) return true
+        return a.matches(Regex("^[a-zA-Z0-9.-]+$")) && !a.all { it.isDigit() || it == '.' }
+    }
+
     fun classify(error: Throwable?): ProbeResult = when {
         error == null -> ProbeResult.OK
         error is SocketTimeoutException -> ProbeResult.TIMED_OUT

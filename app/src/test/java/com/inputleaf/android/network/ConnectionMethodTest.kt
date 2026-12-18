@@ -38,6 +38,20 @@ class ConnectionMethodTest {
             assertThat(ConnectionProbe.probe("127.0.0.1", server.localPort)).isEqualTo(ProbeResult.REFUSED)
             t.join()
         }
+        // The reconnect wait must not treat it as a live server either.
+        ServerSocket(0).use { server ->
+            val t = Thread { server.accept().close() }.apply { start() }
+            assertThat(ReconnectWait.isReachable("127.0.0.1", server.localPort)).isFalse()
+            t.join()
+        }
+    }
+
+    @Test
+    fun validatesAddresses() {
+        listOf("192.168.1.20", " 100.104.6.109 ", "127.0.0.1", "studio-pc", "pc.tailnet.ts.net")
+            .forEach { assertThat(ConnectionProbe.isValidAddress(it)).isTrue() }
+        listOf("", "  ", "300.1.1.1", "1.2.3", "fd7a::1", "pc name", "pc_1")
+            .forEach { assertThat(ConnectionProbe.isValidAddress(it)).isFalse() }
     }
 
     @Test
@@ -61,7 +75,8 @@ class ConnectionMethodTest {
             for (r in ProbeResult.values()) assertThat(ConnectionProbe.hint(m, r)).isNotEmpty()
         }
         assertThat(ConnectionProbe.hint(ConnectionMethod.TUNNEL, ProbeResult.TIMED_OUT)).contains("add Input Leaf")
-        assertThat(ConnectionProbe.hint(ConnectionMethod.USB, ProbeResult.REFUSED)).contains(ConnectionProbe.USB_COMMAND)
+        assertThat(ConnectionProbe.USB_COMMAND).isEqualTo("adb reverse tcp:24800 tcp:24800")
+        assertThat(ConnectionProbe.hint(ConnectionMethod.USB, ProbeResult.REFUSED)).contains("adb reverse tcp:24800 tcp:24800")
         assertThat(ConnectionProbe.steps(ConnectionMethod.USB).mapNotNull { it.command }).containsExactly(ConnectionProbe.USB_COMMAND)
         ProbeResult.values().forEach { assertThat(it.title).isNotEmpty() }
     }
