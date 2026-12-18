@@ -83,6 +83,8 @@ class ConnectionService : Service() {
     /** The server "Keep reconnecting" is holding on to; null when the switch was off at connect time. */
     private class ReconnectSession(val ip: String, val label: String, val screenName: String)
     private var session: ReconnectSession? = null
+    /** The server last connected to, so switching "Keep reconnecting" on mid-session takes effect at once. */
+    private var lastConnected: ReconnectSession? = null
     private var waitJob: Job? = null
     private var waitText: String? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -142,6 +144,20 @@ class ConnectionService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = AppPreferences(this)
+        scope.launch {
+            prefs.keepReconnecting.collect { on ->
+                if (on) {
+                    if (session == null && connection != null) session = lastConnected
+                } else if (session != null) {
+                    // Switched off: a drop now just ends, and a wait already running stops.
+                    session = null
+                    if (waitJob != null) {
+                        stopWaiting()
+                        dismissNotification()
+                    }
+                }
+            }
+        }
         scope.launch(Dispatchers.IO) {
             try {
                 deviceClipboard.clearUnusedImages()
@@ -390,11 +406,8 @@ class ConnectionService : Service() {
                     }
                     prefs.saveTransport(serverIp, result.transport.name.lowercase())
                     coordinator.onConnectOk(serverIp, screenName, generation)
-                    session = if (prefs.keepReconnecting.first()) {
-                        ReconnectSession(serverIp, result.banner.name.ifBlank { serverIp }, screenName)
-                    } else {
-                        null
-                    }
+                    lastConnected = ReconnectSession(serverIp, result.banner.name.ifBlank { serverIp }, screenName)
+                    session = if (prefs.keepReconnecting.first()) lastConnected else null
                     // With "keep attached", the devices exist before the first Enter.
                     applyInputDevices()
                     conn.clearHandshakeTimeout()
@@ -795,7 +808,9 @@ class ConnectionService : Service() {
                     if (waitJob === coroutineContext[Job]) stopWaiting()
                     return@launch
                 }
-                val up = withContext(Dispatchers.IO) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
+                val up = withContext(Dispatchers.IO) {
+                    ReconnectWait.networkUp(s.ip) { NetworkUtils.getLocalIpAddresses(application).isNotEmpty() }
+                }
                 waitText = ReconnectWait.text(s.label, up)
                 notifyState()
                 if (up) {
@@ -831,7 +846,12 @@ class ConnectionService : Service() {
                 override fun onLost(network: Network) = onChange()
             }
             getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
-                NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
+                NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    // A VPN (Tailscale, WireGuard) coming back wakes the wait too.
+                    .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    .build(),
                 callback,
             )
             networkCallback = callback

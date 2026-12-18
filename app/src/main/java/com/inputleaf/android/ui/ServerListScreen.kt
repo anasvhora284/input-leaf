@@ -16,7 +16,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.ServerInfo
+import com.inputleaf.android.network.ConnectionMethod
+import com.inputleaf.android.ui.components.AddServerSheet
 import com.inputleaf.android.ui.components.CircularAvatar
+import com.inputleaf.android.ui.components.icon
 import com.inputleaf.android.ui.components.SavedServersSheet
 import com.inputleaf.android.ui.components.SectionHeader
 import com.inputleaf.android.ui.components.SettingsBadgeRow
@@ -39,8 +42,7 @@ fun ServerListScreen(
     onRemoveSavedServer: (String) -> Unit = {},
     pendingConnectIp: String? = null,
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var manualIp by remember { mutableStateOf("") }
+    var addMethod by remember { mutableStateOf<ConnectionMethod?>(null) }
     var showSavedServersSheet by remember { mutableStateOf(false) }
 
     val connectingIp = connectingServerIp(connectionState, pendingConnectIp)
@@ -185,7 +187,7 @@ fun ServerListScreen(
                     }
 
                     OutlinedButton(
-                        onClick = { showAddDialog = true },
+                        onClick = { addMethod = ConnectionMethod.WIFI },
                         enabled = connectingIp == null,
                         modifier = Modifier.weight(1f),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -201,7 +203,33 @@ fun ServerListScreen(
                 }
             }
 
-            // Section 3: Saved & Favorite Servers entry option below the buttons
+            // Section 3: Tunnel and USB, for when the PC isn't on the same Wi-Fi
+            item { SectionHeader("Other ways to connect") }
+
+            item {
+                SettingsGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    row { shapes ->
+                        SettingsRow(
+                            icon = ConnectionMethod.TUNNEL.icon,
+                            title = "Over the internet",
+                            subtitle = "Tailscale, ZeroTier or WireGuard",
+                            shapes = shapes,
+                            onClick = { addMethod = ConnectionMethod.TUNNEL },
+                        )
+                    }
+                    row { shapes ->
+                        SettingsRow(
+                            icon = ConnectionMethod.USB.icon,
+                            title = "Over a USB cable",
+                            subtitle = "No Wi-Fi needed, through adb",
+                            shapes = shapes,
+                            onClick = { addMethod = ConnectionMethod.USB },
+                        )
+                    }
+                }
+            }
+
+            // Section 4: Saved & Favorite Servers entry option below the buttons
             item { SectionHeader("Saved Servers") }
 
             item {
@@ -237,50 +265,23 @@ fun ServerListScreen(
             },
             onToggleFavorite = onToggleFavorite,
             onDeleteServer = onRemoveSavedServer,
-            onAddManualClick = { showAddDialog = true },
+            onAddManualClick = {
+                showSavedServersSheet = false
+                addMethod = ConnectionMethod.WIFI
+            },
             onDismiss = { showSavedServersSheet = false },
         )
     }
 
-    // Add Server Manually Dialog
-    if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            title = { Text("Add Server") },
-            text = {
-                OutlinedTextField(
-                    value = manualIp,
-                    onValueChange = { manualIp = it },
-                    label = { Text("IP Address or Hostname") },
-                    placeholder = { Text("192.168.1.100") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    addMethod?.let { method ->
+        AddServerSheet(
+            initialMethod = method,
+            onSave = { address, connect ->
+                onAddManual(address)
+                if (connect) onConnect(ServerInfo(ip = address, port = 24800, name = ""))
+                addMethod = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val trimmed = manualIp.trim()
-                        if (trimmed.isNotBlank()) {
-                            onAddManual(trimmed)
-                            manualIp = ""
-                            showAddDialog = false
-                        }
-                    },
-                    enabled = manualIp.isNotBlank(),
-                ) {
-                    Text("Add")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    manualIp = ""
-                    showAddDialog = false
-                }) {
-                    Text("Cancel")
-                }
-            },
+            onDismiss = { addMethod = null },
         )
     }
 }

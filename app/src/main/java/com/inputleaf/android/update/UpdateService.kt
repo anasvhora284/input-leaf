@@ -70,8 +70,11 @@ object UpdateService {
     private val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.4.9",
-            versionCode = 23,
+            versionCode = 24,
             highlights = listOf(
+                "Connect from anywhere over Tailscale, ZeroTier or WireGuard, or over a USB cable with no network at all. Servers → Other ways to connect shows the setup steps for each.",
+                "Add Server has a Test button that checks the address and tells you what's wrong, before you save it.",
+                "Keep reconnecting works over tunnels and USB too, and turning it on while connected now takes effect right away.",
                 "Shizuku and root: the Mouse pointer lands where it should on Android 15 and older. It used to land at about half the distance and jump near the screen edges.",
                 "The Input Leaf title on the home screen is readable on light themes.",
             ),
@@ -402,7 +405,7 @@ internal fun versionNameFrom(packageInfo: PackageInfo?): String =
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 23L
+    if (packageInfo == null) return 24L
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {

@@ -10,7 +10,7 @@ class ReconnectWaitTest {
     }
 
     @Test fun `pauses when there is no Wi-Fi or hotspot`() {
-        assertThat(ReconnectWait.text("macbook", networkUp = false)).isEqualTo("Paused: no Wi-Fi or hotspot")
+        assertThat(ReconnectWait.text("macbook", networkUp = false)).isEqualTo("Paused: no Wi-Fi, hotspot or tunnel")
     }
 
     @Test fun `reachable when something accepts the connection`() {
