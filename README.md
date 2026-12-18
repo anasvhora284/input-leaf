@@ -120,6 +120,28 @@ Open Input Leaf and complete the quick onboarding wizard:
 2. Tap **Connect**.
 3. Push your PC mouse cursor across the configured monitor edge — your cursor will appear on your Android screen.
 
+### Not on the same Wi-Fi? Connect over the internet or USB
+
+On the **Servers** tab, under **Other ways to connect**:
+
+**Over the internet (Tailscale, ZeroTier or WireGuard)**
+1. Install [Tailscale](https://tailscale.com/download) (or ZeroTier / WireGuard) on the phone and the PC, and sign both in to the same network.
+2. If Tailscale is set to cover **only selected apps**, add Input Leaf to that list. Otherwise the connection times out.
+3. Tap **Over the internet**, enter the PC's tunnel address (like `100.101.102.103` or `my-pc.tailnet.ts.net`), tap **Test**, then **Save & connect**.
+
+Auto-scan does not search tunnels, so add the PC by address once; it stays in Saved Servers.
+
+**Over a USB cable (no network needed)**
+1. Turn on **USB debugging** on the phone and plug it into the PC (you need [adb](https://developer.android.com/tools/releases/platform-tools)).
+2. On the PC, run:
+   ```sh
+   adb reverse tcp:24800 tcp:24800
+   ```
+   Run it again after replugging the cable.
+3. Tap **Over a USB cable**, keep the address `127.0.0.1`, tap **Test**, then **Save & connect**.
+
+With **Keep reconnecting** on, Input Leaf waits for a tunnel or USB server even when the phone has no Wi-Fi, and reconnects when the PC is back.
+
 ---
 
 ## Shizuku vs. Accessibility Mode
@@ -175,8 +197,8 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
       <b>Choose an Input Method</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/03_onboarding_accessibility.jpg" width="220" alt="Onboarding: Accessibility Fallback"><br>
-      <b>Accessibility Fallback</b>
+      <img src="docs/screenshots/03_onboarding_accessibility.jpg" width="220" alt="Onboarding: Accessibility, Ready"><br>
+      <b>Accessibility, Ready</b>
     </td>
   </tr>
 </table>
@@ -194,8 +216,8 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
       <b>Connecting</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/06_home_connected.jpg" width="220" alt="Home: Connected & Ready"><br>
-      <b>Connected & Ready</b>
+      <img src="docs/screenshots/06_home_connected.jpg" width="220" alt="Home: Connected &amp; Ready"><br>
+      <b>Connected &amp; Ready</b>
     </td>
   </tr>
 </table>
@@ -213,18 +235,42 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
       <b>Favorites</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/11_servers_connected.jpg" width="220" alt="Servers: Connected Server"><br>
+      <img src="docs/screenshots/09_servers_connected.jpg" width="220" alt="Servers: Connected Server"><br>
       <b>Connected Server</b>
     </td>
   </tr>
+</table>
+
+<table align="center">
   <tr>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/09_servers_add_manual.jpg" width="220" alt="Servers: Add Manually"><br>
-      <b>Add Manually</b>
-    </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/10_servers_trust_fingerprint.jpg" width="220" alt="Servers: Trust on First Use"><br>
       <b>Trust on First Use</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/11_servers_saved.jpg" width="220" alt="Servers: Saved Servers"><br>
+      <b>Saved Servers</b>
+    </td>
+  </tr>
+</table>
+
+### Add a Server: Wi-Fi, Tunnel or USB
+
+Pick how the phone reaches your PC. Each method shows its own setup steps, and **Test** checks the address before you save.
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/12_add_wifi.jpg" width="220" alt="Add a Server: Same Wi-Fi"><br>
+      <b>Same Wi-Fi</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/13_add_tunnel.jpg" width="220" alt="Add a Server: Tailscale or VPN"><br>
+      <b>Tailscale or VPN</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/14_add_usb.jpg" width="220" alt="Add a Server: USB Cable"><br>
+      <b>USB Cable</b>
     </td>
   </tr>
 </table>
@@ -234,12 +280,8 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
 <table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/12_permissions_shizuku.jpg" width="220" alt="Permissions: Shizuku Ready"><br>
-      <b>Shizuku Ready</b>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/13_permissions_root.jpg" width="220" alt="Permissions: Root Access"><br>
-      <b>Root Access</b>
+      <img src="docs/screenshots/15_permissions.jpg" width="220" alt="Permissions: Input Method Setup"><br>
+      <b>Input Method Setup</b>
     </td>
   </tr>
 </table>
@@ -249,39 +291,64 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
 <table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/14_settings_connection_display.jpg" width="220" alt="Settings: Connection & Display"><br>
-      <b>Connection & Display</b>
+      <img src="docs/screenshots/16_settings.jpg" width="220" alt="Settings: Settings"><br>
+      <b>Settings</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/15_settings_security.jpg" width="220" alt="Settings: Security"><br>
+      <img src="docs/screenshots/17_settings_connection.jpg" width="220" alt="Settings: Connection"><br>
+      <b>Connection</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/18_settings_input.jpg" width="220" alt="Settings: Input"><br>
+      <b>Input</b>
+    </td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/19_settings_security.jpg" width="220" alt="Settings: Security"><br>
       <b>Security</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/16_settings_about.jpg" width="220" alt="Settings: About & Community"><br>
-      <b>About & Community</b>
+      <img src="docs/screenshots/20_settings_updates.jpg" width="220" alt="Settings: Updates"><br>
+      <b>Updates</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/21_settings_help.jpg" width="220" alt="Settings: Help &amp; About"><br>
+      <b>Help &amp; About</b>
     </td>
   </tr>
+</table>
+
+### Pickers & Dialogs
+
+<table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/17_dialog_connection_security.jpg" width="220" alt="Settings: Connection Security"><br>
+      <img src="docs/screenshots/22_dialog_connection_security.jpg" width="220" alt="Dialogs: Connection Security"><br>
       <b>Connection Security</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/18_dialog_input_method.jpg" width="220" alt="Settings: Input Method"><br>
+      <img src="docs/screenshots/23_dialog_input_method.jpg" width="220" alt="Dialogs: Input Method"><br>
       <b>Input Method</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/19_dialog_cursor_style.jpg" width="220" alt="Settings: Cursor Style"><br>
+      <img src="docs/screenshots/24_dialog_cursor_style.jpg" width="220" alt="Dialogs: Cursor Style"><br>
       <b>Cursor Style</b>
     </td>
   </tr>
+</table>
+
+<table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/20_dialog_screen_name.jpg" width="220" alt="Settings: Screen Name"><br>
+      <img src="docs/screenshots/25_dialog_screen_name.jpg" width="220" alt="Dialogs: Screen Name"><br>
       <b>Screen Name</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/21_dialog_author.jpg" width="220" alt="Settings: Author Info"><br>
+      <img src="docs/screenshots/26_dialog_author.jpg" width="220" alt="Dialogs: Author Info"><br>
       <b>Author Info</b>
     </td>
   </tr>
@@ -292,21 +359,24 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
 <table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/22_light_home.jpg" width="220" alt="Light Theme: Home"><br>
+      <img src="docs/screenshots/27_light_home.jpg" width="220" alt="Light Theme: Home"><br>
       <b>Home</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/23_light_servers.jpg" width="220" alt="Light Theme: Servers"><br>
+      <img src="docs/screenshots/28_light_servers.jpg" width="220" alt="Light Theme: Servers"><br>
       <b>Servers</b>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/24_light_permissions.jpg" width="220" alt="Light Theme: Permissions"><br>
+      <img src="docs/screenshots/29_light_permissions.jpg" width="220" alt="Light Theme: Permissions"><br>
       <b>Permissions</b>
     </td>
   </tr>
+</table>
+
+<table align="center">
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/25_light_settings.jpg" width="220" alt="Light Theme: Settings"><br>
+      <img src="docs/screenshots/30_light_settings.jpg" width="220" alt="Light Theme: Settings"><br>
       <b>Settings</b>
     </td>
   </tr>
@@ -323,6 +393,7 @@ Material 3 Expressive UI with dynamic color (Android 12+) and a leaf-green fallb
 - **Firewall Rules:** Ensure that the desktop server application has permission to accept inbound connections on **TCP Port 24800** in Windows Defender Firewall or `ufw`/`iptables` on Linux.
 - **Screen Name Mismatch:** Double check that the **Screen Name** configured in your desktop server's grid matches the client name set in Input Leaf Settings (case-sensitive).
 - **Direct IP Entry:** If mDNS auto-discovery fails, find your PC's local IP address (`ipconfig` on Windows or `ip a` on Linux) and add it manually in Input Leaf.
+- **Test the address:** In **Add Server**, tap **Test**. It tells you whether the PC refused the connection (server not running), didn't answer (network, firewall or Tailscale app list), or the name can't be found.
 </details>
 
 <details>
