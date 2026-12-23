@@ -214,7 +214,7 @@ fun ServerListScreen(
                             title = "Over the internet",
                             subtitle = "Tailscale, ZeroTier or WireGuard",
                             shapes = shapes,
-                            onClick = { addMethod = ConnectionMethod.TUNNEL },
+                            onClick = { if (connectingIp == null) addMethod = ConnectionMethod.TUNNEL },
                         )
                     }
                     row { shapes ->
@@ -223,7 +223,7 @@ fun ServerListScreen(
                             title = "Over a USB cable",
                             subtitle = "No Wi-Fi needed, through adb",
                             shapes = shapes,
-                            onClick = { addMethod = ConnectionMethod.USB },
+                            onClick = { if (connectingIp == null) addMethod = ConnectionMethod.USB },
                         )
                     }
                 }
