@@ -1,0 +1,5 @@
+• Connect from anywhere over Tailscale, ZeroTier or WireGuard, or over a USB cable with no network
+• Add Server shows the setup steps and has a Test button that tells you what's wrong
+• Keep reconnecting works over tunnels and USB too
+• Shizuku and root: the Mouse pointer lands where it should on Android 15 and older
+• Home screen title is readable on light themes
