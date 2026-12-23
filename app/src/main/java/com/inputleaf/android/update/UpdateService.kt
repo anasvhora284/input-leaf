@@ -70,7 +70,7 @@ object UpdateService {
     private val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.4.9",
-            versionCode = 24,
+            versionCode = 25,
             highlights = listOf(
                 "Connect from anywhere over Tailscale, ZeroTier or WireGuard, or over a USB cable with no network at all. Servers → Other ways to connect shows the setup steps for each.",
                 "Add Server has a Test button that checks the address and tells you what's wrong, before you save it.",
@@ -405,7 +405,7 @@ internal fun versionNameFrom(packageInfo: PackageInfo?): String =
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 24L
+    if (packageInfo == null) return 25L
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {
