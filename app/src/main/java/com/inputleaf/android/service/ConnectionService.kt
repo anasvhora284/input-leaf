@@ -383,6 +383,7 @@ class ConnectionService : Service() {
 
             val bounds = getScreenBounds()
             coordinator.updateScreenBounds(bounds.width(), bounds.height())
+            injector?.updateScreenSize(bounds.width(), bounds.height())
             val result = try {
                 conn.connect(
                     screenName = screenName,
@@ -411,6 +412,7 @@ class ConnectionService : Service() {
                     // With "keep attached", the devices exist before the first Enter.
                     applyInputDevices()
                     conn.clearHandshakeTimeout()
+                    sendBounds(coordinator.boundsPlanAfterHandshake(bounds.width(), bounds.height()))
                     startEventLoop(conn, serverIp, screenName, generation)
                     startKeepAliveMonitor(conn, generation)
                 }
@@ -917,22 +919,23 @@ class ConnectionService : Service() {
         val w = bounds.width()
         val h = bounds.height()
         val plan = coordinator.updateScreenBounds(w, h)
-        if (plan is ScreenBoundsUpdatePlan.None && w == coordinator.screenWidth && h == coordinator.screenHeight) {
-            return
-        }
-        Log.i(TAG, "Screen bounds changed -> ${w}x$h")
+        // Also while disconnected: an automatic reconnect keeps this injector.
         injector?.updateScreenSize(w, h)
-        if (plan is ScreenBoundsUpdatePlan.SendDinf) {
-            // onConfigurationChanged runs on the main thread, and a socket write there
-            // throws NetworkOnMainThreadException (rotating while connected over TLS
-            // crashed the app). ProtocolWriter locks each frame, so writing from IO is
-            // safe alongside the event loop's own writes.
-            val conn = connection ?: return
-            scope.launch(Dispatchers.IO) {
-                runCatching { conn.sendDataInfo(plan.width, plan.height, plan.x, plan.y) }
-                    .onSuccess { Log.i(TAG, "Sent DINF update ${w}x${h}") }
-                    .onFailure { Log.w(TAG, "DINF update failed; the session will reconnect", it) }
-            }
+        sendBounds(plan)
+    }
+
+    private fun sendBounds(plan: ScreenBoundsUpdatePlan) {
+        if (plan !is ScreenBoundsUpdatePlan.SendDinf) return
+        Log.i(TAG, "Screen bounds changed -> ${plan.width}x${plan.height}")
+        // onConfigurationChanged runs on the main thread, and a socket write there
+        // throws NetworkOnMainThreadException (rotating while connected over TLS
+        // crashed the app). ProtocolWriter locks each frame, so writing from IO is
+        // safe alongside the event loop's own writes.
+        val conn = connection ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching { conn.sendDataInfo(plan.width, plan.height, plan.x, plan.y) }
+                .onSuccess { Log.i(TAG, "Sent DINF update ${plan.width}x${plan.height}") }
+                .onFailure { Log.w(TAG, "DINF update failed; the session will reconnect", it) }
         }
     }
 

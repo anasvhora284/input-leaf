@@ -287,12 +287,16 @@ class ConnectionCoordinator {
         if (width > 0) currentMouseX = currentMouseX.coerceIn(0f, width.toFloat())
         if (height > 0) currentMouseY = currentMouseY.coerceIn(0f, height.toFloat())
         val connected = _state.value is ConnectionState.Idle || _state.value is ConnectionState.Active
-        return if (connected) {
-            infoAckPending = true
-            ScreenBoundsUpdatePlan.SendDinf(width, height, currentMouseX.toInt(), currentMouseY.toInt())
-        } else {
-            ScreenBoundsUpdatePlan.None
-        }
+        return if (connected) sendDinf() else ScreenBoundsUpdatePlan.None
+    }
+
+    /** The screen may have turned during the handshake, after the server was told [sentWidth] x [sentHeight]. */
+    fun boundsPlanAfterHandshake(sentWidth: Int, sentHeight: Int): ScreenBoundsUpdatePlan =
+        if (screenWidth == sentWidth && screenHeight == sentHeight) ScreenBoundsUpdatePlan.None else sendDinf()
+
+    private fun sendDinf(): ScreenBoundsUpdatePlan {
+        infoAckPending = true
+        return ScreenBoundsUpdatePlan.SendDinf(screenWidth, screenHeight, currentMouseX.toInt(), currentMouseY.toInt())
     }
 
     fun clearActiveSession() {

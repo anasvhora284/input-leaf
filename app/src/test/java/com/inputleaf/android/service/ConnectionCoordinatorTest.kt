@@ -221,6 +221,28 @@ class ConnectionCoordinatorTest {
     }
 
     @Test
+    fun `turning the screen during the handshake sends the new size once connected`() {
+        val coordinator = ConnectionCoordinator()
+        coordinator.updateScreenBounds(1080, 2400)
+        val plan = coordinator.startConnect("192.168.1.50", "android-tablet")
+        assertThat(coordinator.updateScreenBounds(2400, 1080)).isEqualTo(ScreenBoundsUpdatePlan.None)
+        coordinator.onConnectOk("192.168.1.50", "android-tablet", plan.generation)
+
+        assertThat(coordinator.boundsPlanAfterHandshake(1080, 2400))
+            .isEqualTo(ScreenBoundsUpdatePlan.SendDinf(2400, 1080, 0, 0))
+        assertThat(coordinator.isInfoAckPending).isTrue()
+    }
+
+    @Test
+    fun `nothing is resent when the screen kept its size during the handshake`() {
+        val coordinator = ConnectionCoordinator()
+        coordinator.updateScreenBounds(1080, 2400)
+
+        assertThat(coordinator.boundsPlanAfterHandshake(1080, 2400)).isEqualTo(ScreenBoundsUpdatePlan.None)
+        assertThat(coordinator.isInfoAckPending).isFalse()
+    }
+
+    @Test
     fun `QueryInfo returns current dimensions and mouse position`() {
         val coordinator = ConnectionCoordinator()
         val plan = coordinator.startConnect("192.168.1.50", "android-tablet")
