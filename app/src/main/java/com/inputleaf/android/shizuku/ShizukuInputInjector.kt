@@ -436,7 +436,7 @@ class ShizukuInputInjector internal constructor(
     override fun onHidMouseLeave() {
         if (penActive) {
             penTip = false
-            penBarrel = false
+            penRight = false
             remote("SPIKE pen leave", Unit) { sendPen(it, hidMouse.protocolX, hidMouse.protocolY, inRange = false) }
         }
         hidMouse.markLeave()
@@ -560,7 +560,7 @@ class ShizukuInputInjector internal constructor(
 
     private var penActive = false
     private var penTip = false
-    private var penBarrel = false
+    private var penRight = false
 
     override fun setPointerDevice(device: PointerDevice) {
         pointerDevice = device
@@ -594,7 +594,7 @@ class ShizukuInputInjector internal constructor(
         }
         penActive = false
         penTip = false
-        penBarrel = false
+        penRight = false
         hidMouse.detach()
         clientClosedMouse = true
         resetWheels()
@@ -603,7 +603,7 @@ class ShizukuInputInjector internal constructor(
     }
 
     private fun sendPen(svc: IInputInjector, x: Int, y: Int, inRange: Boolean): Boolean =
-        svc.injectHidPen(x, y, pointerMaxX(), pointerMaxY(), inRange, penTip, penBarrel)
+        svc.injectHidPen(x, y, pointerMaxX(), pointerMaxY(), inRange, penTip, penRight)
 
     private fun tryPen(event: InputLeapEvent, svc: IInputInjector): Boolean? {
         val (tx, ty) = when (event) {
@@ -634,7 +634,7 @@ class ShizukuInputInjector internal constructor(
     private fun penButton(buttonId: Int, down: Boolean, svc: IInputInjector): Boolean? {
         when (inputLeapButtonToHid(buttonId)) {
             HidMouse.BUTTON_LEFT -> penTip = down
-            HidMouse.BUTTON_RIGHT -> penBarrel = down
+            HidMouse.BUTTON_RIGHT -> penRight = down
             // A button we don't map (X11 sends 6 and 7 with a tilt wheel) must not become a press.
             0 -> return true
             else -> return null

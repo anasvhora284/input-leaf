@@ -127,8 +127,8 @@ interface IInputInjector {
     /** Destroy the HID pen. */
     void closeVirtualPen();
 
-    /** Send an absolute pen report in screen pixels. */
-    boolean injectHidPen(int x, int y, int maxX, int maxY, boolean inRange, boolean tip, boolean barrel);
+    /** Send an absolute pen report in screen pixels. [right] is a right-click, not the pen's barrel button. */
+    boolean injectHidPen(int x, int y, int maxX, int maxY, boolean inRange, boolean tip, boolean right);
 
     /**
      * Send a relative motion report with both wheels. Appended last so the transaction

@@ -566,8 +566,8 @@ class InputInjectorService : IInputInjector.Stub {
     }
 
     override fun injectHidPen(
-        x: Int, y: Int, maxX: Int, maxY: Int, inRange: Boolean, tip: Boolean, barrel: Boolean,
-    ): Boolean = synchronized(penLock) { pen }?.report(x, y, maxX, maxY, inRange, tip, barrel) ?: false
+        x: Int, y: Int, maxX: Int, maxY: Int, inRange: Boolean, tip: Boolean, right: Boolean,
+    ): Boolean = synchronized(penLock) { pen }?.report(x, y, maxX, maxY, inRange, tip, right) ?: false
 
     internal fun deathRecipientForTest(): android.os.IBinder.DeathRecipient =
         synchronized(clientLock) { activeDeathRecipient ?: android.os.IBinder.DeathRecipient {} }
