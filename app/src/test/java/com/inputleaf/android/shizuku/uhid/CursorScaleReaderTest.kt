@@ -39,4 +39,9 @@ class CursorScaleReaderTest {
         assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", dump))).isEqualTo(1.75)
         assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("/nonexistent/dumpsys"))).isNull()
     }
+
+    @Test
+    fun `the default command gives null for a device that isn't there`() {
+        assertThat(CursorScaleReader.read("No such device")).isNull()
+    }
 }
