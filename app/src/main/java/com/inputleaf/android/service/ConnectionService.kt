@@ -134,6 +134,9 @@ class ConnectionService : Service() {
     @Volatile private var pointerDisplayId = Display.DEFAULT_DISPLAY
     private var pointerDisplayJob: Job? = null
 
+    /** One at a time, so the server is left with the newest screen size. */
+    private val boundsDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = onDisplayEvent(displayId)
         override fun onDisplayRemoved(displayId: Int) = onDisplayEvent(displayId)
@@ -509,6 +512,8 @@ class ConnectionService : Service() {
                         setHidKeyboardAttached(coordinator.keyboardEnabled)
                         setHidMouseAttached(coordinator.mouseEnabled)
                         applyCursorOverlay()
+                        // The pointer can change screens without a display event.
+                        scope.launch { if (hasMonitor()) refreshPointerDisplay() }
                     }
                     is CoordinatorEventResult.Leave -> {
                         injector?.onHidMouseLeave()
@@ -953,9 +958,8 @@ class ConnectionService : Service() {
         pointerDisplayJob = scope.launch {
             delay(DISPLAY_SETTLE_MS)
             val target = injector
-            val hasMonitor = getSystemService(DisplayManager::class.java).displays.size > 1
             val displayId = withContext(Dispatchers.IO) {
-                if (hasMonitor) target?.pointerDisplayId() else null
+                if (hasMonitor()) target?.pointerDisplayId() else null
             } ?: Display.DEFAULT_DISPLAY
             val moved = displayId != pointerDisplayId
             if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
@@ -965,6 +969,8 @@ class ConnectionService : Service() {
             if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
         }
     }
+
+    private fun hasMonitor(): Boolean = getSystemService(DisplayManager::class.java).displays.size > 1
 
     private fun applyScreenBounds() {
         val bounds = getScreenBounds()
@@ -984,7 +990,7 @@ class ConnectionService : Service() {
         // crashed the app). ProtocolWriter locks each frame, so writing from IO is
         // safe alongside the event loop's own writes.
         val conn = connection ?: return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(boundsDispatcher) {
             runCatching { conn.sendDataInfo(plan.width, plan.height, plan.x, plan.y) }
                 .onSuccess { Log.i(TAG, "Sent DINF update ${plan.width}x${plan.height}") }
                 .onFailure { Log.w(TAG, "DINF update failed; the session will reconnect", it) }
