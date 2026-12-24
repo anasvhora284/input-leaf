@@ -103,6 +103,7 @@ private sealed interface TestState {
 @Composable
 fun AddServerSheet(
     initialMethod: ConnectionMethod,
+    canConnect: Boolean,
     onSave: (address: String, connect: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -229,7 +230,7 @@ fun AddServerSheet(
                 }
                 Button(
                     onClick = { onSave(address.trim(), true) },
-                    enabled = valid,
+                    enabled = valid && canConnect,
                     modifier = Modifier.weight(1f),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {

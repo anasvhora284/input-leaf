@@ -88,7 +88,7 @@ class UpdateServiceTest {
     @Test
     fun versionNameFrom_usesPackageInfoOrFallback() {
         assertThat(versionNameFrom(PackageInfo().apply { versionName = "2.0.0" })).isEqualTo("2.0.0")
-        assertThat(versionNameFrom(null)).isEqualTo("1.4.5")
+        assertThat(versionNameFrom(null)).isEqualTo(UpdateService.RELEASES.first().versionName)
     }
 
     @Test
@@ -98,7 +98,7 @@ class UpdateServiceTest {
             versionCode = 42
         }
         assertThat(versionCodeFrom(packageInfo)).isEqualTo(42L)
-        assertThat(versionCodeFrom(null)).isEqualTo(25L)
+        assertThat(versionCodeFrom(null)).isEqualTo(UpdateService.RELEASES.first().versionCode.toLong())
     }
 
     @Test
