@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -222,8 +223,28 @@ fun SettingsSpeedRow(
                 },
             )
         },
-        trailingContent = { Text(speed.label(shown)) },
-    ) { Text(title) }
+        // Always laid out, so the slider keeps its width whatever the value is.
+        trailingContent = {
+            IconButton(
+                enabled = shown != speed.default,
+                onClick = {
+                    position = speed.options.indexOf(speed.default).toFloat()
+                    onPercentChange(speed.default)
+                },
+            ) {
+                Icon(Icons.Rounded.RestartAlt, contentDescription = "Reset $title")
+            }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, modifier = Modifier.weight(1f))
+            Text(
+                speed.label(shown),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** Single-choice connected button group, e.g. System / Light / Dark. */
