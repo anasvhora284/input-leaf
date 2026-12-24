@@ -635,6 +635,8 @@ class ShizukuInputInjector internal constructor(
         when (inputLeapButtonToHid(buttonId)) {
             HidMouse.BUTTON_LEFT -> penTip = down
             HidMouse.BUTTON_RIGHT -> penBarrel = down
+            // A button we don't map (X11 sends 6 and 7 with a tilt wheel) must not become a press.
+            0 -> return true
             else -> return null
         }
         return sendPen(svc, hidMouse.protocolX, hidMouse.protocolY, inRange = true)
