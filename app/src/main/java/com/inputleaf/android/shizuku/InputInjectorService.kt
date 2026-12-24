@@ -275,7 +275,7 @@ class InputInjectorService : IInputInjector.Stub {
 
     private val readCursorScale: (String) -> Double?
 
-    /** Android's XScale for our mouse (#88); read once per process, null until known. */
+    /** Android's XScale for our mouse (#88); null until known. */
     @Volatile private var cursorScale: Double? = null
 
     override fun openVirtualKeyboard(): Boolean = synchronized(keyboardLock) {
@@ -343,13 +343,13 @@ class InputInjectorService : IInputInjector.Stub {
             mouse = hidMouse
             MousePointerCompensation.legacyAcceleration = MousePointerCompensation.usesLegacyAcceleration()
             val pending = mouseEnterWarp.pending
-            if (pending != null || cursorScale == null) awaitAndroidDevice(MOUSE_DEVICE_NAME)
-            // ponytail: read once per process; a display density change needs a reconnect.
-            if (cursorScale == null) {
-                cursorScale = readCursorScale(MOUSE_DEVICE_NAME)?.also {
-                    MousePointerCompensation.cursorScale = it
-                    android.util.Log.i("InputInjectorService", "HID mouse cursor scale $it")
-                }
+            awaitAndroidDevice(MOUSE_DEVICE_NAME)
+            // Read for every new mouse: Android 16 scales by the pointer display's density, so a
+            // monitor's differs from the phone's (#112). A failed read keeps the last one.
+            readCursorScale(MOUSE_DEVICE_NAME)?.let {
+                cursorScale = it
+                MousePointerCompensation.cursorScale = it
+                android.util.Log.i("InputInjectorService", "HID mouse cursor scale $it")
             }
             // Holds mouseLock through the warp's pause, so no other report lands mid-warp.
             val warp = mouseEnterWarp.applyIfPending(hidMouse)
