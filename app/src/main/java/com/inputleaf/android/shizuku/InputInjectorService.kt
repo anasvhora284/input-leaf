@@ -430,6 +430,9 @@ class InputInjectorService : IInputInjector.Stub {
 
     override fun getCursorScale(): Double = cursorScale ?: 0.0
 
+    override fun getPointerDisplayId(): Int =
+        com.inputleaf.android.shizuku.uhid.PointerDisplayReader.read() ?: android.view.Display.DEFAULT_DISPLAY
+
     override fun consumeEnterWarpApplied(): Boolean = synchronized(mouseLock) {
         val applied = lastOpenWarpApplied
         lastOpenWarpApplied = false

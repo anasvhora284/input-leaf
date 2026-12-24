@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -567,13 +568,23 @@ class ShizukuInputInjector internal constructor(
     }
 
     private fun reattachIfPointerChanged() {
-        val device = activeDevice()
-        if (device == attachedDevice) return
+        if (activeDevice() != attachedDevice) reattachPointer()
+    }
+
+    /** The pen, Simple mode and a phone without /dev/uhid all stay on the phone's own screen. */
+    override fun pointerDisplayId(): Int =
+        if (pointerDevice != PointerDevice.MOUSE || !hidMouse.usable) Display.DEFAULT_DISPLAY
+        else runCatching { service?.pointerDisplayId }.getOrNull() ?: Display.DEFAULT_DISPLAY
+
+    // A new mouse starts at the new display's centre, so the position model is right again.
+    override fun onPointerDisplayChanged() = reattachPointer()
+
+    private fun reattachPointer() {
         // SIMPLE has no device but still publishes FALLBACK while a session is attached.
         val live = hidMouse.attached || hidMouse.phase == HidMouseState.AttachPhase.ATTACHING ||
             currentNativePointerState == NativePointerState.FALLBACK
         if (!live) return
-        Log.i(TAG, "Pointer device $attachedDevice -> $device")
+        Log.i(TAG, "Reattaching pointer: $attachedDevice -> ${activeDevice()}")
         val x = hidMouse.protocolX
         val y = hidMouse.protocolY
         remote("Failed to swap pointer device", Unit) { svc ->

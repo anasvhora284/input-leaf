@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.database.ContentObserver
+import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -23,6 +24,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.WindowManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -68,6 +70,8 @@ private const val KEEPALIVE_POLL_MS = 5_000L
 private const val LEAVE_DEBOUNCE_MS = 300L
 // How long the cursor must stay away before the HID mouse is actually destroyed.
 private const val HID_MOUSE_IDLE_DETACH_MS = 30_000L
+// Android moves the pointer to a new monitor a moment after announcing the monitor.
+private const val DISPLAY_SETTLE_MS = 500L
 
 class ConnectionService : Service() {
 
@@ -123,6 +127,21 @@ class ConnectionService : Service() {
 
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             applyPointerSpeedFromSettings()
+        }
+    }
+
+    /** The display the mouse pointer is on: a plugged-in monitor, or the phone (#112). */
+    @Volatile private var pointerDisplayId = Display.DEFAULT_DISPLAY
+    private var pointerDisplayJob: Job? = null
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = onDisplayEvent(displayId)
+        override fun onDisplayRemoved(displayId: Int) = onDisplayEvent(displayId)
+        override fun onDisplayChanged(displayId: Int) = onDisplayEvent(displayId)
+
+        // The phone's own changes (refresh rate, rotation) arrive often; onConfigurationChanged has those.
+        private fun onDisplayEvent(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY) refreshPointerDisplay()
         }
     }
 
@@ -225,6 +244,7 @@ class ConnectionService : Service() {
             prefs.pointerDevice.collect { device ->
                 coordinator.pointerDevice = device
                 injector?.setPointerDevice(device)
+                refreshPointerDisplay()
             }
         }
 
@@ -233,6 +253,8 @@ class ConnectionService : Service() {
         }
 
         registerPointerSpeedObserver()
+        getSystemService(DisplayManager::class.java)
+            .registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
 
     private fun registerPointerSpeedObserver() {
@@ -726,6 +748,7 @@ class ConnectionService : Service() {
             setHidKeyboardAttached(coordinator.keyboardEnabled)
             setHidMouseAttached(coordinator.mouseEnabled)
         }
+        refreshPointerDisplay()
         Log.i(TAG, "Input injector set to: ${injector.name}")
     }
 
@@ -915,6 +938,29 @@ class ConnectionService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyScreenBounds()
+    }
+
+    /** Asks the injector which display the pointer is on and tells the server that display's size. */
+    private fun refreshPointerDisplay() {
+        pointerDisplayJob?.cancel()
+        pointerDisplayJob = scope.launch {
+            delay(DISPLAY_SETTLE_MS)
+            val target = injector
+            val hasMonitor = getSystemService(DisplayManager::class.java).displays.size > 1
+            val displayId = withContext(Dispatchers.IO) {
+                if (hasMonitor) target?.pointerDisplayId() else null
+            } ?: Display.DEFAULT_DISPLAY
+            val moved = displayId != pointerDisplayId
+            if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
+            pointerDisplayId = displayId
+            applyScreenBounds()
+            // Its own job, so a second display event can't cancel it before it runs.
+            if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
+        }
+    }
+
+    private fun applyScreenBounds() {
         val bounds = getScreenBounds()
         val w = bounds.width()
         val h = bounds.height()
@@ -939,7 +985,7 @@ class ConnectionService : Service() {
         }
     }
 
-    internal fun getScreenBounds(): Rect = ScreenBoundsResolver.resolveFromContext(this)
+    internal fun getScreenBounds(): Rect = ScreenBoundsResolver.resolveDisplay(this, pointerDisplayId)
 
     private fun handleShizukuDied() {
         val inj = injector
@@ -1009,6 +1055,7 @@ class ConnectionService : Service() {
 
     override fun onDestroy() {
         unregisterPointerSpeedObserver()
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         try {
             Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
             Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)

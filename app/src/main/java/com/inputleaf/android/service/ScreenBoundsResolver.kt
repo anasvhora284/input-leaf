@@ -12,6 +12,17 @@ import android.view.WindowManager
 object ScreenBoundsResolver {
     private const val TAG = "ScreenBoundsResolver"
 
+    /** [displayId]'s size, or the phone's own when that display is gone. */
+    @Suppress("DEPRECATION")
+    fun resolveDisplay(context: Context, displayId: Int): Rect {
+        if (displayId != Display.DEFAULT_DISPLAY) {
+            val size = Point()
+            context.getSystemService(DisplayManager::class.java)?.getDisplay(displayId)?.getRealSize(size)
+            if (size.x > 0 && size.y > 0) return Rect(0, 0, size.x, size.y)
+        }
+        return resolveFromContext(context)
+    }
+
     @Suppress("DEPRECATION")
     fun resolveFromContext(context: Context): Rect {
         // Tier 1: WindowMetrics from WindowManager (API 30+)

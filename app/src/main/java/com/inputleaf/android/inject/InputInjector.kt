@@ -1,5 +1,6 @@
 package com.inputleaf.android.inject
 
+import android.view.Display
 import com.inputleaf.android.model.InputLeapEvent
 import com.inputleaf.android.privilege.PrivilegeKind
 
@@ -23,6 +24,15 @@ interface InputInjector {
     fun expectsNativePointer(): Boolean = false
     fun setOnNativePointerStateChanged(listener: ((NativePointerState) -> Unit)?) {}
     fun updateScreenSize(width: Int, height: Int) {}
+
+    /**
+     * The display the pointer moves on: a plugged-in monitor when Android put this injector's
+     * mouse there, else the phone (#112). Blocking; call off the main thread.
+     */
+    fun pointerDisplayId(): Int = Display.DEFAULT_DISPLAY
+
+    /** Android moved the pointer to another display. Call after [updateScreenSize]; blocking. */
+    fun onPointerDisplayChanged() {}
     fun updatePointerSpeed(speed: Int) {}
 
     /** Wheel distance as a percentage of what the server sends; see [ScrollSpeed]. */
