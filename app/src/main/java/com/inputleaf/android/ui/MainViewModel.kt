@@ -192,6 +192,7 @@ class MainViewModel @JvmOverloads constructor(
     val pointerDevice: Flow<PointerDevice> = prefs.pointerDevice
     val keepDevicesAttached: Flow<Boolean> = prefs.keepDevicesAttached
     val scrollSpeed: Flow<Int> = prefs.scrollSpeed
+    val mouseSpeed: Flow<Int> = prefs.mouseSpeed
     val connectionTransportPolicy: Flow<ConnectionTransportPolicy> =
         prefs.connectionTransportPolicy
 
@@ -335,6 +336,9 @@ class MainViewModel @JvmOverloads constructor(
     }
     fun saveScrollSpeed(percent: Int) {
         viewModelScope.launch { prefs.saveScrollSpeed(percent) }
+    }
+    fun saveMouseSpeed(percent: Int) {
+        viewModelScope.launch { prefs.saveMouseSpeed(percent) }
     }
 
     fun savePointerDevice(device: PointerDevice) {

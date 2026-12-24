@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -37,9 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.inputleaf.android.inject.SpeedSetting
+import kotlin.math.roundToInt
 
 @Composable
 fun SectionHeader(text: String) {
@@ -80,9 +86,11 @@ fun SettingsRow(
     onClick: (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     help: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) = SettingsRowImpl(
     leadingContent = { RowIcon(icon) },
     help = help,
+    enabled = enabled,
     title = title,
     shapes = shapes,
     subtitle = subtitle,
@@ -185,6 +193,39 @@ fun SettingsSwitchRow(
     }
 }
 
+/** A slider over [speed]'s options. Saves on release, so a drag doesn't resend the screen size at every stop. */
+@Composable
+fun SettingsSpeedRow(
+    icon: ImageVector,
+    title: String,
+    speed: SpeedSetting,
+    percent: Int,
+    onPercentChange: (Int) -> Unit,
+    shapes: ListItemShapes,
+) {
+    val saved = speed.options.indexOf(speed.fromStorage(percent)).toFloat()
+    var position by remember(saved) { mutableFloatStateOf(saved) }
+    val shown = speed.options[position.roundToInt()]
+    SegmentedListItem(
+        shapes = shapes,
+        leadingContent = { RowIcon(icon) },
+        supportingContent = {
+            Slider(
+                value = position,
+                onValueChange = { position = it },
+                onValueChangeFinished = { onPercentChange(speed.options[position.roundToInt()]) },
+                valueRange = 0f..speed.options.lastIndex.toFloat(),
+                steps = speed.options.size - 2,
+                modifier = Modifier.semantics {
+                    contentDescription = title
+                    stateDescription = speed.label(shown)
+                },
+            )
+        },
+        trailingContent = { Text(speed.label(shown)) },
+    ) { Text(title) }
+}
+
 /** Single-choice connected button group, e.g. System / Light / Dark. */
 @Composable
 fun <T> ConnectedChoiceRow(
@@ -235,6 +276,7 @@ private fun SettingsRowImpl(
     onClick: (() -> Unit)?,
     trailingContent: @Composable (() -> Unit)?,
     help: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val supporting: (@Composable () -> Unit)? = subtitle?.let { { Text(it) } }
     val base: (@Composable () -> Unit)? = trailingContent ?: onClick?.let {
@@ -251,6 +293,7 @@ private fun SettingsRowImpl(
     if (onClick != null) {
         SegmentedListItem(
             onClick = onClick,
+            enabled = enabled,
             shapes = shapes,
             leadingContent = leadingContent,
             supportingContent = supporting,

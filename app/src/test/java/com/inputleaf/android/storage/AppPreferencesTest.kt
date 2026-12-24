@@ -79,6 +79,17 @@ class AppPreferencesTest {
         }
     }
 
+    @Test fun `mouse speed starts at normal and is kept apart from scroll speed`() = runBlocking {
+        withPreferences { prefs, _ ->
+            assertThat(prefs.mouseSpeed.first()).isEqualTo(100)
+            prefs.saveMouseSpeed(50)
+        }
+        withPreferences { prefs, _ ->
+            assertThat(prefs.mouseSpeed.first()).isEqualTo(50)
+            assertThat(prefs.scrollSpeed.first()).isEqualTo(100)
+        }
+    }
+
     @Test fun `connecting or favoriting remembers a server and removing its star does not forget it`() = runBlocking {
         withPreferences { prefs, _ ->
             prefs.saveLastServer("192.168.1.10")

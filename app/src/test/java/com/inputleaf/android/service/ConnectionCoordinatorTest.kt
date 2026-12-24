@@ -408,4 +408,34 @@ class ConnectionCoordinatorTest {
         coordinator.disconnect()
         assertThat(coordinator.wantsInputDevices(createsDevices = true)).isFalse()
     }
+
+    @Test
+    fun `half mouse speed tells the server a doubled screen and halves its positions`() {
+        val coordinator = ConnectionCoordinator()
+        val plan = coordinator.startConnect("192.168.1.50", "android-tablet")
+        coordinator.onConnectOk("192.168.1.50", "android-tablet", plan.generation)
+        coordinator.updateScreenBounds(1000, 2000)
+        coordinator.setInitialCoordinates(999f, 0f)
+
+        assertThat(coordinator.setMouseSpeed(50)).isEqualTo(ScreenBoundsUpdatePlan.SendDinf(2000, 4000, 1999, 0))
+        assertThat(coordinator.setMouseSpeed(50)).isEqualTo(ScreenBoundsUpdatePlan.None)
+        coordinator.processEvent(InputLeapEvent.InfoAck(), plan.generation)
+
+        assertThat(coordinator.processEvent(InputLeapEvent.Enter(0, 3999, 1, 0), plan.generation))
+            .isEqualTo(CoordinatorEventResult.Enter(0, 1999))
+        assertThat(coordinator.processEvent(InputLeapEvent.MouseMoveAbs(1999, 1000), plan.generation))
+            .isEqualTo(CoordinatorEventResult.MouseMotion(InputLeapEvent.MouseMoveAbs(999, 500), 999f, 500f))
+        assertThat(coordinator.processEvent(InputLeapEvent.QueryInfo(), plan.generation))
+            .isEqualTo(CoordinatorEventResult.QueryInfo(2000, 4000, 1999, 1000))
+    }
+
+    @Test
+    fun `a mouse speed changed during the handshake is sent once connected`() {
+        val coordinator = ConnectionCoordinator()
+        coordinator.updateScreenBounds(1000, 2000)
+        assertThat(coordinator.setMouseSpeed(200)).isEqualTo(ScreenBoundsUpdatePlan.None)
+
+        assertThat(coordinator.boundsPlanAfterHandshake(1000, 2000))
+            .isEqualTo(ScreenBoundsUpdatePlan.SendDinf(500, 1000, 0, 0))
+    }
 }

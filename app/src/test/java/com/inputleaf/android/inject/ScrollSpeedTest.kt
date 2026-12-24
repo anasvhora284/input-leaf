@@ -7,7 +7,7 @@ class ScrollSpeedTest {
     @Test
     fun `default is raw speed`() {
         assertThat(ScrollSpeed.fromStorage(null)).isEqualTo(100)
-        assertThat(ScrollSpeed.multiplier(ScrollSpeed.DEFAULT)).isEqualTo(1.0)
+        assertThat(ScrollSpeed.multiplier(ScrollSpeed.default)).isEqualTo(1.0)
         assertThat(ScrollSpeed.label(100)).isEqualTo("Normal (100%)")
     }
 

@@ -112,7 +112,7 @@ class ConnectionService : Service() {
         )
     }
     @Volatile private var lastAppClipTimestamp = Long.MIN_VALUE
-    @Volatile private var scrollSpeedPercent = ScrollSpeed.DEFAULT
+    @Volatile private var scrollSpeedPercent = ScrollSpeed.default
     private var shizukuRecoveryJob: Job? = null
     @Volatile private var leaveDebounceJob: Job? = null
     @Volatile private var hidMouseIdleJob: Job? = null
@@ -238,6 +238,10 @@ class ConnectionService : Service() {
                 scrollSpeedPercent = percent
                 injector?.setScrollSpeed(percent)
             }
+        }
+
+        scope.launch {
+            prefs.mouseSpeed.collect { sendBounds(coordinator.setMouseSpeed(it)) }
         }
 
         scope.launch {
@@ -406,11 +410,13 @@ class ConnectionService : Service() {
             val bounds = getScreenBounds()
             coordinator.updateScreenBounds(bounds.width(), bounds.height())
             injector?.updateScreenSize(bounds.width(), bounds.height())
+            val sentWidth = coordinator.serverWidth
+            val sentHeight = coordinator.serverHeight
             val result = try {
                 conn.connect(
                     screenName = screenName,
-                    screenWidth = bounds.width(),
-                    screenHeight = bounds.height(),
+                    screenWidth = sentWidth,
+                    screenHeight = sentHeight,
                 )
             } finally {
                 clientCertificate?.clear()
@@ -434,7 +440,7 @@ class ConnectionService : Service() {
                     // With "keep attached", the devices exist before the first Enter.
                     applyInputDevices()
                     conn.clearHandshakeTimeout()
-                    sendBounds(coordinator.boundsPlanAfterHandshake(bounds.width(), bounds.height()))
+                    sendBounds(coordinator.boundsPlanAfterHandshake(sentWidth, sentHeight))
                     startEventLoop(conn, serverIp, screenName, generation)
                     startKeepAliveMonitor(conn, generation)
                 }
