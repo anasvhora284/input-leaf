@@ -24,6 +24,8 @@ class InputInjectorTest {
         assertThat(injector.expectsNativePointer()).isFalse()
         injector.setOnNativePointerStateChanged(null)
         injector.updateScreenSize(1080, 2400)
+        injector.onPointerDisplayChanged()
+        assertThat(injector.pointerDisplayId()).isEqualTo(0)
         injector.updatePointerSpeed(2)
         injector.setPointerDevice(PointerDevice.SIMPLE)
         injector.onHidMouseEnter(100, 200)
