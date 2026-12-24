@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDisplayManager
 
 @RunWith(RobolectricTestRunner::class)
 class ConnectionServiceBoundsTest {
@@ -101,5 +102,15 @@ class ConnectionServiceBoundsTest {
         val bounds = ScreenBoundsResolver.resolveFromContext(context)
         assertThat(bounds.width()).isGreaterThan(0)
         assertThat(bounds.height()).isGreaterThan(0)
+    }
+
+    @Test
+    fun `resolveDisplay gives a monitor's size, and the phone's when that display is gone`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val monitor = ShadowDisplayManager.addDisplay("w1920dp-h1080dp-land-mdpi")
+
+        assertThat(ScreenBoundsResolver.resolveDisplay(context, monitor)).isEqualTo(Rect(0, 0, 1920, 1080))
+        assertThat(ScreenBoundsResolver.resolveDisplay(context, monitor + 1))
+            .isEqualTo(ScreenBoundsResolver.resolveFromContext(context))
     }
 }

@@ -49,6 +49,7 @@ import com.inputleaf.android.service.CursorSize
 import androidx.compose.ui.unit.dp
 import com.inputleaf.android.R
 import com.inputleaf.android.inject.PointerDevice
+import com.inputleaf.android.inject.MouseSpeed
 import com.inputleaf.android.inject.ScrollSpeed
 import com.inputleaf.android.network.ClientCertificateSummary
 import com.inputleaf.android.network.ConnectionTransportPolicy
@@ -60,6 +61,7 @@ import com.inputleaf.android.ui.components.SettingsBadgeRow
 import com.inputleaf.android.ui.components.SettingsGroup
 import com.inputleaf.android.ui.components.HelpButton
 import com.inputleaf.android.ui.components.SettingsRow
+import com.inputleaf.android.ui.components.SettingsSpeedRow
 import com.inputleaf.android.ui.components.SettingsSwitchRow
 import com.inputleaf.android.ui.components.TrustedServersSheet
 import com.inputleaf.android.update.InstallSource
@@ -77,7 +79,8 @@ fun SettingsScreen(
     connectionTransportPolicy: ConnectionTransportPolicy,
     cursorLook: CursorLook,
     pointerDevice: PointerDevice,
-    scrollSpeed: Int = ScrollSpeed.DEFAULT,
+    mouseSpeed: Int = MouseSpeed.default,
+    scrollSpeed: Int = ScrollSpeed.default,
     keepDevicesAttached: Boolean = false,
     shizukuAvailable: Boolean,
     rootGranted: Boolean,
@@ -96,6 +99,7 @@ fun SettingsScreen(
     onConnectionTransportPolicyChange: (ConnectionTransportPolicy) -> Unit,
     onCursorLookChange: (CursorLook) -> Unit,
     onPointerDeviceChange: (PointerDevice) -> Unit,
+    onMouseSpeedChange: (Int) -> Unit = {},
     onScrollSpeedChange: (Int) -> Unit = {},
     onKeepDevicesAttachedChange: (Boolean) -> Unit = {},
     onRequestOverlayPermission: () -> Unit,
@@ -111,13 +115,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val cursorAvailable = canDrawOverlays || accessibilityAvailable
-    val versionName = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.4.5"
-        } catch (_: Exception) {
-            "1.4.5"
-        }
-    }
+    val versionName = remember(context) { UpdateService.getCurrentVersion(context) }
     val installSource = remember(context) { UpdateService.getInstallSource(context) }
     val installSourceLabel = remember(installSource) {
         when (installSource) {
@@ -132,7 +130,6 @@ fun SettingsScreen(
     var showTransportPolicyDialog by remember { mutableStateOf(false) }
     var showCursorStyleDialog by remember { mutableStateOf(false) }
     var showCustomCursorColor by remember { mutableStateOf(false) }
-    var showScrollSpeedDialog by remember { mutableStateOf(false) }
     var showLocalFingerprint by remember { mutableStateOf(false) }
     var showRegenerateConfirm by remember { mutableStateOf(false) }
     var showTrustedServersSheet by remember { mutableStateOf(false) }
@@ -479,12 +476,23 @@ fun SettingsScreen(
                                 )
                             }
                             row { shapes ->
-                                SettingsRow(
+                                SettingsSpeedRow(
+                                    icon = Icons.Rounded.Speed,
+                                    title = "Mouse speed",
+                                    speed = MouseSpeed,
+                                    percent = mouseSpeed,
+                                    onPercentChange = onMouseSpeedChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSpeedRow(
                                     icon = Icons.Rounded.SwipeVertical,
                                     title = "Scroll speed",
-                                    subtitle = ScrollSpeed.label(scrollSpeed),
+                                    speed = ScrollSpeed,
+                                    percent = scrollSpeed,
+                                    onPercentChange = onScrollSpeedChange,
                                     shapes = shapes,
-                                    onClick = { showScrollSpeedDialog = true },
                                 )
                             }
                         }
@@ -783,46 +791,6 @@ fun SettingsScreen(
                     Text("Cancel")
                 }
             }
-        )
-    }
-
-    if (showScrollSpeedDialog) {
-        AlertDialog(
-            onDismissRequest = { showScrollSpeedDialog = false },
-            title = { Text("Scroll speed") },
-            text = {
-                Column {
-                    Text(
-                        "How far the mouse wheel scrolls on this device, for both directions.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    ScrollSpeed.OPTIONS.forEach { option ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onScrollSpeedChange(option)
-                                    showScrollSpeedDialog = false
-                                }
-                                .padding(vertical = 4.dp),
-                        ) {
-                            RadioButton(
-                                selected = option == ScrollSpeed.fromStorage(scrollSpeed),
-                                onClick = {
-                                    onScrollSpeedChange(option)
-                                    showScrollSpeedDialog = false
-                                },
-                            )
-                            Text(ScrollSpeed.label(option))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showScrollSpeedDialog = false }) { Text("Close") }
-            },
         )
     }
 

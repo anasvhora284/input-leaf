@@ -127,8 +127,8 @@ interface IInputInjector {
     /** Destroy the HID pen. */
     void closeVirtualPen();
 
-    /** Send an absolute pen report in screen pixels. */
-    boolean injectHidPen(int x, int y, int maxX, int maxY, boolean inRange, boolean tip, boolean barrel);
+    /** Send an absolute pen report in screen pixels. [right] is a right-click, not the pen's barrel button. */
+    boolean injectHidPen(int x, int y, int maxX, int maxY, boolean inRange, boolean tip, boolean right);
 
     /**
      * Send a relative motion report with both wheels. Appended last so the transaction
@@ -175,4 +175,7 @@ interface IInputInjector {
      * the app has already granted to com.android.shell. [text] and [uri] may each be null, not both.
      */
     boolean writeClipboard(String text, String uri, String mimeType);
+
+    /** The display Android puts the mouse pointer on: a plugged-in monitor's id, else 0 (#112). */
+    int getPointerDisplayId();
 }

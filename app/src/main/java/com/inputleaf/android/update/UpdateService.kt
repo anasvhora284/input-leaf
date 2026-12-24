@@ -67,7 +67,7 @@ object UpdateService {
     internal const val GITHUB_RELEASES_WEB_URL =
         "https://github.com/anasvhora284/input-leaf/releases/latest"
 
-    private val RELEASES = listOf(
+    internal val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.4.9",
             versionCode = 25,
@@ -400,12 +400,12 @@ internal fun resolveInstallSource(installerPackage: String?): InstallSource {
 }
 
 internal fun versionNameFrom(packageInfo: PackageInfo?): String =
-    packageInfo?.versionName ?: "1.4.5"
+    packageInfo?.versionName ?: UpdateService.RELEASES.first().versionName
 
 // [sdkInt] carries the API check (a parameter so tests can cover both branches).
 @SuppressLint("NewApi")
 internal fun versionCodeFrom(packageInfo: PackageInfo?, sdkInt: Int = Build.VERSION.SDK_INT): Long {
-    if (packageInfo == null) return 25L
+    if (packageInfo == null) return UpdateService.RELEASES.first().versionCode.toLong()
     return if (sdkInt >= Build.VERSION_CODES.P) {
         packageInfo.longVersionCode
     } else {

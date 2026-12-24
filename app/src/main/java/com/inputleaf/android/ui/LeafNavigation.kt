@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.inputleaf.android.inject.PointerDevice
+import com.inputleaf.android.inject.MouseSpeed
 import com.inputleaf.android.inject.ScrollSpeed
 import com.inputleaf.android.network.ConnectionTransportPolicy
 import com.inputleaf.android.ui.components.UpdateAvailableDialog
@@ -87,7 +88,8 @@ fun LeafNavigation(viewModel: MainViewModel) {
     val cursorLook by viewModel.cursorLook.collectAsState(initial = com.inputleaf.android.service.CursorLook())
     val pointerDevice by viewModel.pointerDevice.collectAsState(initial = PointerDevice.MOUSE)
     val keepDevicesAttached by viewModel.keepDevicesAttached.collectAsState(initial = false)
-    val scrollSpeed by viewModel.scrollSpeed.collectAsState(initial = ScrollSpeed.DEFAULT)
+    val mouseSpeed by viewModel.mouseSpeed.collectAsState(initial = MouseSpeed.default)
+    val scrollSpeed by viewModel.scrollSpeed.collectAsState(initial = ScrollSpeed.default)
     val shizukuAvailable by viewModel.shizukuAvailable.collectAsState(initial = false)
     val rootGranted by viewModel.rootGranted.collectAsState(initial = false)
     val rootUsable by viewModel.rootUsable.collectAsState(initial = false)
@@ -354,6 +356,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     connectionTransportPolicy = connectionTransportPolicy,
                     cursorLook = cursorLook,
                     pointerDevice = pointerDevice,
+                    mouseSpeed = mouseSpeed,
                     scrollSpeed = scrollSpeed,
                     keepDevicesAttached = keepDevicesAttached,
                     shizukuAvailable = shizukuAvailable,
@@ -375,6 +378,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     },
                     onCursorLookChange = { viewModel.saveCursorLook(it) },
                     onPointerDeviceChange = { viewModel.savePointerDevice(it) },
+                    onMouseSpeedChange = { viewModel.saveMouseSpeed(it) },
                     onScrollSpeedChange = { viewModel.saveScrollSpeed(it) },
                     onKeepDevicesAttachedChange = { viewModel.saveKeepDevicesAttached(it) },
                     onRequestOverlayPermission = {

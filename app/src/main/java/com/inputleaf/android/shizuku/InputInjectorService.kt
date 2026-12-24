@@ -103,6 +103,13 @@ class InputInjectorService : IInputInjector.Stub {
                 toolType = MotionEvent.TOOL_TYPE_MOUSE
             }
         )
+
+        private val PEN_PROPERTIES = arrayOf(
+            MotionEvent.PointerProperties().apply {
+                id = 0
+                toolType = MotionEvent.TOOL_TYPE_STYLUS
+            }
+        )
     }
     
     private var lastDownTime: Long = 0
@@ -160,6 +167,9 @@ class InputInjectorService : IInputInjector.Stub {
     override fun injectScrollEvent(x: Float, y: Float, hScroll: Float, vScroll: Float): Boolean {
         return try {
             val now = SystemClock.uptimeMillis()
+            // Android 16 drops anything but pen events while the pen hovers (#89). STYLUS alone,
+            // not with MOUSE: a mouse event is aimed at the cursor position, which we can't set.
+            val asPen = synchronized(penLock) { pen != null }
             
             val pointerCoords = arrayOf(
                 MotionEvent.PointerCoords().apply {
@@ -177,7 +187,7 @@ class InputInjectorService : IInputInjector.Stub {
                 now,               // eventTime
                 MotionEvent.ACTION_SCROLL,
                 1,                 // pointerCount
-                POINTER_PROPERTIES,
+                if (asPen) PEN_PROPERTIES else POINTER_PROPERTIES,
                 pointerCoords,
                 0,                 // metaState
                 0,                 // buttonState
@@ -185,7 +195,7 @@ class InputInjectorService : IInputInjector.Stub {
                 1.0f,              // yPrecision
                 0,                 // deviceId
                 0,                 // edgeFlags
-                InputDevice.SOURCE_MOUSE,
+                if (asPen) InputDevice.SOURCE_STYLUS else InputDevice.SOURCE_MOUSE,
                 0                  // flags
             )
             
@@ -430,6 +440,9 @@ class InputInjectorService : IInputInjector.Stub {
 
     override fun getCursorScale(): Double = cursorScale ?: 0.0
 
+    override fun getPointerDisplayId(): Int =
+        com.inputleaf.android.shizuku.uhid.PointerDisplayReader.read() ?: android.view.Display.DEFAULT_DISPLAY
+
     override fun consumeEnterWarpApplied(): Boolean = synchronized(mouseLock) {
         val applied = lastOpenWarpApplied
         lastOpenWarpApplied = false
@@ -553,8 +566,8 @@ class InputInjectorService : IInputInjector.Stub {
     }
 
     override fun injectHidPen(
-        x: Int, y: Int, maxX: Int, maxY: Int, inRange: Boolean, tip: Boolean, barrel: Boolean,
-    ): Boolean = synchronized(penLock) { pen }?.report(x, y, maxX, maxY, inRange, tip, barrel) ?: false
+        x: Int, y: Int, maxX: Int, maxY: Int, inRange: Boolean, tip: Boolean, right: Boolean,
+    ): Boolean = synchronized(penLock) { pen }?.report(x, y, maxX, maxY, inRange, tip, right) ?: false
 
     internal fun deathRecipientForTest(): android.os.IBinder.DeathRecipient =
         synchronized(clientLock) { activeDeathRecipient ?: android.os.IBinder.DeathRecipient {} }

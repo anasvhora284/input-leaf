@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
+import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
@@ -435,7 +436,7 @@ class ShizukuInputInjector internal constructor(
     override fun onHidMouseLeave() {
         if (penActive) {
             penTip = false
-            penBarrel = false
+            penRight = false
             remote("SPIKE pen leave", Unit) { sendPen(it, hidMouse.protocolX, hidMouse.protocolY, inRange = false) }
         }
         hidMouse.markLeave()
@@ -559,7 +560,7 @@ class ShizukuInputInjector internal constructor(
 
     private var penActive = false
     private var penTip = false
-    private var penBarrel = false
+    private var penRight = false
 
     override fun setPointerDevice(device: PointerDevice) {
         pointerDevice = device
@@ -567,13 +568,23 @@ class ShizukuInputInjector internal constructor(
     }
 
     private fun reattachIfPointerChanged() {
-        val device = activeDevice()
-        if (device == attachedDevice) return
+        if (activeDevice() != attachedDevice) reattachPointer()
+    }
+
+    /** The pen, Simple mode and a phone without /dev/uhid all stay on the phone's own screen. */
+    override fun pointerDisplayId(): Int =
+        if (pointerDevice != PointerDevice.MOUSE || !hidMouse.usable) Display.DEFAULT_DISPLAY
+        else runCatching { service?.pointerDisplayId }.getOrNull() ?: Display.DEFAULT_DISPLAY
+
+    // A new mouse starts at the new display's centre, so the position model is right again.
+    override fun onPointerDisplayChanged() = reattachPointer()
+
+    private fun reattachPointer() {
         // SIMPLE has no device but still publishes FALLBACK while a session is attached.
         val live = hidMouse.attached || hidMouse.phase == HidMouseState.AttachPhase.ATTACHING ||
             currentNativePointerState == NativePointerState.FALLBACK
         if (!live) return
-        Log.i(TAG, "Pointer device $attachedDevice -> $device")
+        Log.i(TAG, "Reattaching pointer: $attachedDevice -> ${activeDevice()}")
         val x = hidMouse.protocolX
         val y = hidMouse.protocolY
         remote("Failed to swap pointer device", Unit) { svc ->
@@ -583,7 +594,7 @@ class ShizukuInputInjector internal constructor(
         }
         penActive = false
         penTip = false
-        penBarrel = false
+        penRight = false
         hidMouse.detach()
         clientClosedMouse = true
         resetWheels()
@@ -592,7 +603,7 @@ class ShizukuInputInjector internal constructor(
     }
 
     private fun sendPen(svc: IInputInjector, x: Int, y: Int, inRange: Boolean): Boolean =
-        svc.injectHidPen(x, y, pointerMaxX(), pointerMaxY(), inRange, penTip, penBarrel)
+        svc.injectHidPen(x, y, pointerMaxX(), pointerMaxY(), inRange, penTip, penRight)
 
     private fun tryPen(event: InputLeapEvent, svc: IInputInjector): Boolean? {
         val (tx, ty) = when (event) {
@@ -623,7 +634,9 @@ class ShizukuInputInjector internal constructor(
     private fun penButton(buttonId: Int, down: Boolean, svc: IInputInjector): Boolean? {
         when (inputLeapButtonToHid(buttonId)) {
             HidMouse.BUTTON_LEFT -> penTip = down
-            HidMouse.BUTTON_RIGHT -> penBarrel = down
+            HidMouse.BUTTON_RIGHT -> penRight = down
+            // A button we don't map (X11 sends 6 and 7 with a tilt wheel) must not become a press.
+            0 -> return true
             else -> return null
         }
         return sendPen(svc, hidMouse.protocolX, hidMouse.protocolY, inRange = true)

@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
 import android.database.ContentObserver
+import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -23,6 +24,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
 import android.view.WindowManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -68,6 +70,8 @@ private const val KEEPALIVE_POLL_MS = 5_000L
 private const val LEAVE_DEBOUNCE_MS = 300L
 // How long the cursor must stay away before the HID mouse is actually destroyed.
 private const val HID_MOUSE_IDLE_DETACH_MS = 30_000L
+// Android moves the pointer to a new monitor a moment after announcing the monitor.
+private const val DISPLAY_SETTLE_MS = 500L
 
 class ConnectionService : Service() {
 
@@ -108,7 +112,7 @@ class ConnectionService : Service() {
         )
     }
     @Volatile private var lastAppClipTimestamp = Long.MIN_VALUE
-    @Volatile private var scrollSpeedPercent = ScrollSpeed.DEFAULT
+    @Volatile private var scrollSpeedPercent = ScrollSpeed.default
     private var shizukuRecoveryJob: Job? = null
     @Volatile private var leaveDebounceJob: Job? = null
     @Volatile private var hidMouseIdleJob: Job? = null
@@ -123,6 +127,24 @@ class ConnectionService : Service() {
 
         override fun onChange(selfChange: Boolean, uri: Uri?) {
             applyPointerSpeedFromSettings()
+        }
+    }
+
+    /** The display the mouse pointer is on: a plugged-in monitor, or the phone (#112). */
+    @Volatile private var pointerDisplayId = Display.DEFAULT_DISPLAY
+    private var pointerDisplayJob: Job? = null
+
+    /** One at a time, so the server is left with the newest screen size. */
+    private val boundsDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = onDisplayEvent(displayId)
+        override fun onDisplayRemoved(displayId: Int) = onDisplayEvent(displayId)
+        override fun onDisplayChanged(displayId: Int) = onDisplayEvent(displayId)
+
+        // The phone's own changes (refresh rate, rotation) arrive often; onConfigurationChanged has those.
+        private fun onDisplayEvent(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY) refreshPointerDisplay()
         }
     }
 
@@ -222,9 +244,14 @@ class ConnectionService : Service() {
         }
 
         scope.launch {
+            prefs.mouseSpeed.collect { sendBounds(coordinator.setMouseSpeed(it)) }
+        }
+
+        scope.launch {
             prefs.pointerDevice.collect { device ->
                 coordinator.pointerDevice = device
                 injector?.setPointerDevice(device)
+                refreshPointerDisplay()
             }
         }
 
@@ -233,6 +260,8 @@ class ConnectionService : Service() {
         }
 
         registerPointerSpeedObserver()
+        getSystemService(DisplayManager::class.java)
+            .registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
 
     private fun registerPointerSpeedObserver() {
@@ -383,11 +412,14 @@ class ConnectionService : Service() {
 
             val bounds = getScreenBounds()
             coordinator.updateScreenBounds(bounds.width(), bounds.height())
+            injector?.updateScreenSize(bounds.width(), bounds.height())
+            val sentWidth = coordinator.serverWidth
+            val sentHeight = coordinator.serverHeight
             val result = try {
                 conn.connect(
                     screenName = screenName,
-                    screenWidth = bounds.width(),
-                    screenHeight = bounds.height(),
+                    screenWidth = sentWidth,
+                    screenHeight = sentHeight,
                 )
             } finally {
                 clientCertificate?.clear()
@@ -411,6 +443,7 @@ class ConnectionService : Service() {
                     // With "keep attached", the devices exist before the first Enter.
                     applyInputDevices()
                     conn.clearHandshakeTimeout()
+                    sendBounds(coordinator.boundsPlanAfterHandshake(sentWidth, sentHeight))
                     startEventLoop(conn, serverIp, screenName, generation)
                     startKeepAliveMonitor(conn, generation)
                 }
@@ -479,6 +512,8 @@ class ConnectionService : Service() {
                         setHidKeyboardAttached(coordinator.keyboardEnabled)
                         setHidMouseAttached(coordinator.mouseEnabled)
                         applyCursorOverlay()
+                        // The pointer can change screens without a display event.
+                        scope.launch { if (hasMonitor()) refreshPointerDisplay() }
                     }
                     is CoordinatorEventResult.Leave -> {
                         injector?.onHidMouseLeave()
@@ -724,6 +759,7 @@ class ConnectionService : Service() {
             setHidKeyboardAttached(coordinator.keyboardEnabled)
             setHidMouseAttached(coordinator.mouseEnabled)
         }
+        refreshPointerDisplay()
         Log.i(TAG, "Input injector set to: ${injector.name}")
     }
 
@@ -913,30 +949,55 @@ class ConnectionService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyScreenBounds()
+    }
+
+    /** Asks the injector which display the pointer is on and tells the server that display's size. */
+    private fun refreshPointerDisplay() {
+        pointerDisplayJob?.cancel()
+        pointerDisplayJob = scope.launch {
+            delay(DISPLAY_SETTLE_MS)
+            val target = injector
+            val displayId = withContext(Dispatchers.IO) {
+                if (hasMonitor()) target?.pointerDisplayId() else null
+            } ?: Display.DEFAULT_DISPLAY
+            val moved = displayId != pointerDisplayId
+            if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
+            pointerDisplayId = displayId
+            applyScreenBounds()
+            // Its own job, so a second display event can't cancel it before it runs.
+            if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
+        }
+    }
+
+    private fun hasMonitor(): Boolean = getSystemService(DisplayManager::class.java).displays.size > 1
+
+    private fun applyScreenBounds() {
         val bounds = getScreenBounds()
         val w = bounds.width()
         val h = bounds.height()
         val plan = coordinator.updateScreenBounds(w, h)
-        if (plan is ScreenBoundsUpdatePlan.None && w == coordinator.screenWidth && h == coordinator.screenHeight) {
-            return
-        }
-        Log.i(TAG, "Screen bounds changed -> ${w}x$h")
+        // Also while disconnected: an automatic reconnect keeps this injector.
         injector?.updateScreenSize(w, h)
-        if (plan is ScreenBoundsUpdatePlan.SendDinf) {
-            // onConfigurationChanged runs on the main thread, and a socket write there
-            // throws NetworkOnMainThreadException (rotating while connected over TLS
-            // crashed the app). ProtocolWriter locks each frame, so writing from IO is
-            // safe alongside the event loop's own writes.
-            val conn = connection ?: return
-            scope.launch(Dispatchers.IO) {
-                runCatching { conn.sendDataInfo(plan.width, plan.height, plan.x, plan.y) }
-                    .onSuccess { Log.i(TAG, "Sent DINF update ${w}x${h}") }
-                    .onFailure { Log.w(TAG, "DINF update failed; the session will reconnect", it) }
-            }
+        sendBounds(plan)
+    }
+
+    private fun sendBounds(plan: ScreenBoundsUpdatePlan) {
+        if (plan !is ScreenBoundsUpdatePlan.SendDinf) return
+        Log.i(TAG, "Screen bounds changed -> ${plan.width}x${plan.height}")
+        // onConfigurationChanged runs on the main thread, and a socket write there
+        // throws NetworkOnMainThreadException (rotating while connected over TLS
+        // crashed the app). ProtocolWriter locks each frame, so writing from IO is
+        // safe alongside the event loop's own writes.
+        val conn = connection ?: return
+        scope.launch(boundsDispatcher) {
+            runCatching { conn.sendDataInfo(plan.width, plan.height, plan.x, plan.y) }
+                .onSuccess { Log.i(TAG, "Sent DINF update ${plan.width}x${plan.height}") }
+                .onFailure { Log.w(TAG, "DINF update failed; the session will reconnect", it) }
         }
     }
 
-    internal fun getScreenBounds(): Rect = ScreenBoundsResolver.resolveFromContext(this)
+    internal fun getScreenBounds(): Rect = ScreenBoundsResolver.resolveDisplay(this, pointerDisplayId)
 
     private fun handleShizukuDied() {
         val inj = injector
@@ -1006,6 +1067,7 @@ class ConnectionService : Service() {
 
     override fun onDestroy() {
         unregisterPointerSpeedObserver()
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         try {
             Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
             Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)

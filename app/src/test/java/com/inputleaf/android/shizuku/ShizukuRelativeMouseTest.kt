@@ -3,6 +3,7 @@ package com.inputleaf.android.shizuku
 import android.content.ServiceConnection
 import android.os.IBinder
 import com.google.common.truth.Truth.assertThat
+import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.model.InputLeapEvent
 import com.inputleaf.android.privilege.PrivilegeKind
 import com.inputleaf.android.privilege.PrivilegedUserServiceHost
@@ -12,6 +13,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.anyFloat
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.mock
@@ -76,6 +78,24 @@ class ShizukuRelativeMouseTest {
         `when`(service.moveHidMouse(anyInt(), anyInt(), anyInt())).thenReturn(0L)
 
         assertThat(injector.tryHidMouse(InputLeapEvent.MouseMoveRel(5, 0))).isFalse()
+    }
+
+    @Test
+    fun `Stylus mode scrolls at the pen and ignores a tilt wheel's own button`() {
+        `when`(service.openVirtualPen()).thenReturn(true)
+        val injector = runBlocking {
+            ShizukuInputInjector(1080, 2414, Host(service)).also { assertThat(it.connect()).isTrue() }
+        }
+        injector.setPointerDevice(PointerDevice.STYLUS)
+        injector.setHidMouseAttached(true)
+        injector.tryHidMouse(InputLeapEvent.MouseMoveAbs(300, 700))
+
+        injector.send(InputLeapEvent.MouseDown(6))
+        injector.send(InputLeapEvent.MouseUp(6))
+        injector.send(InputLeapEvent.MouseWheel(120, -240))
+
+        verify(service, never()).injectMotionEvent(anyInt(), anyFloat(), anyFloat(), anyInt())
+        verify(service).injectScrollEvent(300f, 700f, 1f, -2f)
     }
 
     private class Host(val service: IInputInjector) : PrivilegedUserServiceHost {

@@ -1,5 +1,6 @@
 package com.inputleaf.android.service
 
+import com.inputleaf.android.inject.MouseSpeed
 import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.InputLeapEvent
@@ -93,6 +94,15 @@ class ConnectionCoordinator {
         private set
     var screenHeight: Int = 0
         private set
+
+    @Volatile private var mouseSpeed = MouseSpeed.default
+
+    /** The screen size the server is told: the real one, resized by the mouse speed (#79). */
+    val serverWidth: Int get() = MouseSpeed.serverSize(screenWidth, mouseSpeed)
+    val serverHeight: Int get() = MouseSpeed.serverSize(screenHeight, mouseSpeed)
+    private val serverMouseX get() = MouseSpeed.rescale(currentMouseX.toInt(), screenWidth, serverWidth)
+    private val serverMouseY get() = MouseSpeed.rescale(currentMouseY.toInt(), screenHeight, serverHeight)
+
     var currentMouseX: Float = 0f
         private set
     var currentMouseY: Float = 0f
@@ -165,13 +175,33 @@ class ConnectionCoordinator {
         }
     }
 
+    /**
+     * Server positions to real pixels. Relative moves stay as sent: only games that capture the
+     * mouse get them, and those have their own sensitivity.
+     */
+    private fun toScreen(event: InputLeapEvent): InputLeapEvent {
+        fun x(v: Int) = MouseSpeed.rescale(v, serverWidth, screenWidth)
+        fun y(v: Int) = MouseSpeed.rescale(v, serverHeight, screenHeight)
+        return when (event) {
+            is InputLeapEvent.Enter -> event.copy(x = x(event.x), y = y(event.y))
+            is InputLeapEvent.MouseMoveAbs -> InputLeapEvent.MouseMoveAbs(x(event.x), y(event.y))
+            else -> event
+        }
+    }
+
     fun processEvent(
         event: InputLeapEvent,
         generation: Int,
         policy: ConnectionTransportPolicy = ConnectionTransportPolicy.AUTO,
-    ): CoordinatorEventResult {
-        if (generation != connectGeneration) return CoordinatorEventResult.Ignored
+    ): CoordinatorEventResult =
+        if (generation != connectGeneration) CoordinatorEventResult.Ignored
+        else handleEvent(toScreen(event), generation, policy)
 
+    private fun handleEvent(
+        event: InputLeapEvent,
+        generation: Int,
+        policy: ConnectionTransportPolicy,
+    ): CoordinatorEventResult {
         return when (event) {
             is InputLeapEvent.Enter -> {
                 pointerOnScreen = true
@@ -198,10 +228,10 @@ class ConnectionCoordinator {
             }
             is InputLeapEvent.QueryInfo -> {
                 CoordinatorEventResult.QueryInfo(
-                    width = screenWidth,
-                    height = screenHeight,
-                    x = currentMouseX.toInt(),
-                    y = currentMouseY.toInt(),
+                    width = serverWidth,
+                    height = serverHeight,
+                    x = serverMouseX,
+                    y = serverMouseY,
                 )
             }
             is InputLeapEvent.MouseMoveAbs -> {
@@ -286,13 +316,27 @@ class ConnectionCoordinator {
         screenHeight = height
         if (width > 0) currentMouseX = currentMouseX.coerceIn(0f, width.toFloat())
         if (height > 0) currentMouseY = currentMouseY.coerceIn(0f, height.toFloat())
+        return sendDinfIfConnected()
+    }
+
+    fun setMouseSpeed(percent: Int): ScreenBoundsUpdatePlan {
+        if (percent == mouseSpeed) return ScreenBoundsUpdatePlan.None
+        mouseSpeed = percent
+        return sendDinfIfConnected()
+    }
+
+    private fun sendDinfIfConnected(): ScreenBoundsUpdatePlan {
         val connected = _state.value is ConnectionState.Idle || _state.value is ConnectionState.Active
-        return if (connected) {
-            infoAckPending = true
-            ScreenBoundsUpdatePlan.SendDinf(width, height, currentMouseX.toInt(), currentMouseY.toInt())
-        } else {
-            ScreenBoundsUpdatePlan.None
-        }
+        return if (connected) sendDinf() else ScreenBoundsUpdatePlan.None
+    }
+
+    /** The screen may have turned during the handshake, after the server was told [sentWidth] x [sentHeight]. */
+    fun boundsPlanAfterHandshake(sentWidth: Int, sentHeight: Int): ScreenBoundsUpdatePlan =
+        if (serverWidth == sentWidth && serverHeight == sentHeight) ScreenBoundsUpdatePlan.None else sendDinf()
+
+    private fun sendDinf(): ScreenBoundsUpdatePlan {
+        infoAckPending = true
+        return ScreenBoundsUpdatePlan.SendDinf(serverWidth, serverHeight, serverMouseX, serverMouseY)
     }
 
     fun clearActiveSession() {

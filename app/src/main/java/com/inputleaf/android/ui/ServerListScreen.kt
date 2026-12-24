@@ -214,7 +214,8 @@ fun ServerListScreen(
                             title = "Over the internet",
                             subtitle = "Tailscale, ZeroTier or WireGuard",
                             shapes = shapes,
-                            onClick = { if (connectingIp == null) addMethod = ConnectionMethod.TUNNEL },
+                            enabled = connectingIp == null,
+                            onClick = { addMethod = ConnectionMethod.TUNNEL },
                         )
                     }
                     row { shapes ->
@@ -223,7 +224,8 @@ fun ServerListScreen(
                             title = "Over a USB cable",
                             subtitle = "No Wi-Fi needed, through adb",
                             shapes = shapes,
-                            onClick = { if (connectingIp == null) addMethod = ConnectionMethod.USB },
+                            enabled = connectingIp == null,
+                            onClick = { addMethod = ConnectionMethod.USB },
                         )
                     }
                 }
@@ -276,6 +278,7 @@ fun ServerListScreen(
     addMethod?.let { method ->
         AddServerSheet(
             initialMethod = method,
+            canConnect = connectingIp == null,
             onSave = { address, connect ->
                 onAddManual(address)
                 if (connect) onConnect(ServerInfo(ip = address, port = 24800, name = ""))
