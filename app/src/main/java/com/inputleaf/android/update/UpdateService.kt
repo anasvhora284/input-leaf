@@ -69,6 +69,17 @@ object UpdateService {
 
     internal val RELEASES = listOf(
         VersionChangelog(
+            versionName = "1.5.0",
+            versionCode = 26,
+            highlights = listOf(
+                "External monitors on Android 17, with Shizuku or root: plug one in and the Mouse pointer uses the monitor's full size. This is new, so please report how it works for you.",
+                "Mouse speed: a new slider in Settings → Input sets how fast the pointer moves on this device only.",
+                "Scroll speed is a slider now too, and both have a reset button.",
+                "Shizuku and root: scrolling and right-click work in Stylus mode.",
+                "Turning the phone while disconnected no longer leaves the pointer using the old orientation after it reconnects.",
+            ),
+        ),
+        VersionChangelog(
             versionName = "1.4.9",
             versionCode = 25,
             highlights = listOf(
