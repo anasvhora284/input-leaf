@@ -12,6 +12,7 @@ import com.inputleaf.android.network.ConnectionTransportPolicy
 import com.inputleaf.android.service.CursorColor
 import com.inputleaf.android.service.CursorLook
 import com.inputleaf.android.service.CursorSize
+import com.inputleaf.android.service.PointerAids
 import com.inputleaf.android.update.UpdateChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,6 +55,9 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         private val KEY_POINTER_DEVICE   = stringPreferencesKey("pointer_device")
         private val KEY_SCROLL_SPEED     = intPreferencesKey("scroll_speed_percent")
         private val KEY_MOUSE_SPEED      = intPreferencesKey("mouse_speed_percent")
+        private val KEY_SLOW_MOVES       = booleanPreferencesKey("pointer_slow_moves")
+        private val KEY_STOP_RIPPLE      = booleanPreferencesKey("pointer_stop_ripple")
+        private val KEY_POINTER_TRAIL    = booleanPreferencesKey("pointer_trail")
         private val KEY_SERVER_NAMES     = stringPreferencesKey("server_display_names")
         private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
 
@@ -143,6 +147,15 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
 
     val mouseSpeed: Flow<Int> =
         dataStore.data.map { MouseSpeed.fromStorage(it[KEY_MOUSE_SPEED]) }
+
+    val pointerAids: Flow<PointerAids> =
+        dataStore.data.map {
+            PointerAids(
+                slowMoves = it[KEY_SLOW_MOVES] ?: false,
+                stopRipple = it[KEY_STOP_RIPPLE] ?: false,
+                trail = it[KEY_POINTER_TRAIL] ?: false,
+            )
+        }.distinctUntilChanged()
 
     val connectionTransportPolicy: Flow<ConnectionTransportPolicy> =
         dataStore.data.map { prefs ->
@@ -304,6 +317,12 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
 
     suspend fun saveMouseSpeed(percent: Int) = dataStore.edit {
         it[KEY_MOUSE_SPEED] = MouseSpeed.fromStorage(percent)
+    }
+
+    suspend fun savePointerAids(aids: PointerAids) = dataStore.edit {
+        it[KEY_SLOW_MOVES] = aids.slowMoves
+        it[KEY_STOP_RIPPLE] = aids.stopRipple
+        it[KEY_POINTER_TRAIL] = aids.trail
     }
 
     suspend fun savePointerDevice(device: PointerDevice) = dataStore.edit {

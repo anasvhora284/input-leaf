@@ -2,6 +2,7 @@ package com.inputleaf.android.service
 
 import com.inputleaf.android.inject.MouseSpeed
 import com.inputleaf.android.inject.PointerDevice
+import com.inputleaf.android.inject.SlowMoves
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.InputLeapEvent
 import com.inputleaf.android.network.ConnectResult
@@ -46,7 +47,7 @@ sealed interface ScreenBoundsUpdatePlan {
  * Contains zero dependencies on Android framework classes (android.*) so all coordination
  * logic can be tested deterministically on the JVM.
  */
-class ConnectionCoordinator {
+class ConnectionCoordinator(nowNs: () -> Long = System::nanoTime) {
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val state: StateFlow<ConnectionState> = _state
@@ -96,6 +97,7 @@ class ConnectionCoordinator {
         private set
 
     @Volatile private var mouseSpeed = MouseSpeed.default
+    private val slowMoves = SlowMoves(nowNs)
 
     /** The screen size the server is told: the real one, resized by the mouse speed (#79). */
     val serverWidth: Int get() = MouseSpeed.serverSize(screenWidth, mouseSpeed)
@@ -175,6 +177,8 @@ class ConnectionCoordinator {
         }
     }
 
+    private val acceptsMotion get() = mouseEnabled && !infoAckPending
+
     /**
      * Server positions to real pixels. Relative moves stay as sent: only games that capture the
      * mouse get them, and those have their own sensitivity.
@@ -183,8 +187,18 @@ class ConnectionCoordinator {
         fun x(v: Int) = MouseSpeed.rescale(v, serverWidth, screenWidth)
         fun y(v: Int) = MouseSpeed.rescale(v, serverHeight, screenHeight)
         return when (event) {
-            is InputLeapEvent.Enter -> event.copy(x = x(event.x), y = y(event.y))
-            is InputLeapEvent.MouseMoveAbs -> InputLeapEvent.MouseMoveAbs(x(event.x), y(event.y))
+            is InputLeapEvent.Enter -> {
+                slowMoves.reset(event.x, event.y)
+                event.copy(x = x(event.x), y = y(event.y))
+            }
+            is InputLeapEvent.MouseMoveAbs ->
+                // A move that handleEvent drops must not count: the pointer doesn't make it.
+                if (slowMoves.enabled && acceptsMotion) {
+                    val (sx, sy) = slowMoves.move(event.x, event.y, serverWidth, serverHeight, screenWidth, screenHeight)
+                    InputLeapEvent.MouseMoveAbs(sx, sy)
+                } else {
+                    InputLeapEvent.MouseMoveAbs(x(event.x), y(event.y))
+                }
             else -> event
         }
     }
@@ -235,7 +249,7 @@ class ConnectionCoordinator {
                 )
             }
             is InputLeapEvent.MouseMoveAbs -> {
-                if (!mouseEnabled || infoAckPending) return CoordinatorEventResult.Ignored
+                if (!acceptsMotion) return CoordinatorEventResult.Ignored
                 keepAliveMissed = 0
                 val clampedX = if (screenWidth > 0) event.x.toFloat().coerceIn(0f, screenWidth.toFloat()) else event.x.toFloat()
                 val clampedY = if (screenHeight > 0) event.y.toFloat().coerceIn(0f, screenHeight.toFloat()) else event.y.toFloat()
@@ -244,7 +258,7 @@ class ConnectionCoordinator {
                 CoordinatorEventResult.MouseMotion(event, clampedX, clampedY)
             }
             is InputLeapEvent.MouseMoveRel -> {
-                if (!mouseEnabled || infoAckPending) return CoordinatorEventResult.Ignored
+                if (!acceptsMotion) return CoordinatorEventResult.Ignored
                 keepAliveMissed = 0
                 val newX = if (screenWidth > 0) (currentMouseX + event.dx).coerceIn(0f, screenWidth.toFloat()) else currentMouseX + event.dx
                 val newY = if (screenHeight > 0) (currentMouseY + event.dy).coerceIn(0f, screenHeight.toFloat()) else currentMouseY + event.dy
@@ -325,6 +339,11 @@ class ConnectionCoordinator {
         return sendDinfIfConnected()
     }
 
+    fun setSlowMoves(enabled: Boolean) {
+        if (enabled) slowMoves.reset(serverMouseX, serverMouseY)
+        slowMoves.enabled = enabled
+    }
+
     private fun sendDinfIfConnected(): ScreenBoundsUpdatePlan {
         val connected = _state.value is ConnectionState.Idle || _state.value is ConnectionState.Active
         return if (connected) sendDinf() else ScreenBoundsUpdatePlan.None
@@ -336,6 +355,8 @@ class ConnectionCoordinator {
 
     private fun sendDinf(): ScreenBoundsUpdatePlan {
         infoAckPending = true
+        // The server continues from the position sent here.
+        slowMoves.reset(serverMouseX, serverMouseY)
         return ScreenBoundsUpdatePlan.SendDinf(serverWidth, serverHeight, serverMouseX, serverMouseY)
     }
 

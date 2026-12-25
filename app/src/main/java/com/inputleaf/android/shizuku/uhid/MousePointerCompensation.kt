@@ -25,7 +25,8 @@ internal object MousePointerCompensation {
 
     /**
      * The XScale Android's CursorInputMapper applies to our mouse before acceleration.
-     * AOSP uses 1.0; OnePlus's Android 16 uses 1.75 on a 560 dpi screen (#88). Read from
+     * Since Android 16 QPR1 it is the pointer display's density / 320: 1.75 at 560 dpi (#88),
+     * 1.0 on most 1080p monitors (#112). It was 1.0 before. Read from
      * `dumpsys input` by the injector process ([CursorScaleReader]); 1.0 until known.
      */
     @Volatile

@@ -98,4 +98,21 @@ class CursorOverlayPolicyTest {
             ),
         ).isFalse()
     }
+
+    @Test
+    fun `the ripple and trail go around Android's pointer only on the phone and while it is there`() {
+        fun shown(
+            aids: PointerAids = PointerAids(stopRipple = true),
+            onScreen: Boolean = true,
+            native: NativePointerState = NativePointerState.ACTIVE,
+            onPhone: Boolean = true,
+        ) = CursorOverlayPolicy.shouldShowAidsOnly(aids, onScreen, mouseEnabled = true, native, onPhone)
+
+        assertThat(shown()).isTrue()
+        assertThat(shown(aids = PointerAids(trail = true))).isTrue()
+        assertThat(shown(aids = PointerAids(slowMoves = true))).isFalse()
+        assertThat(shown(onScreen = false)).isFalse()
+        assertThat(shown(native = NativePointerState.PENDING)).isFalse()
+        assertThat(shown(onPhone = false)).isFalse()
+    }
 }

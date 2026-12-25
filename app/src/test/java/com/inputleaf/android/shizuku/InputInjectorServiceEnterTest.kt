@@ -106,28 +106,32 @@ class InputInjectorServiceEnterTest {
     }
 
     @Test
-    fun `the cursor scale is read once Android lists the mouse, and kept (88)`() {
+    fun `each new mouse reads the cursor scale, which differs per display (112)`() {
         val channel = UhidChannel.forTesting(ByteArrayOutputStream())
-        var reads = 0
         var listed = false
+        // A 320 dpi monitor, then a 420 dpi phone, then a failed read.
+        val scales = ArrayDeque(listOf(1.0, 1.3125, null))
         val service = InputInjectorService(
             openChannel = { channel },
             androidHasDevice = { listed = true; true },
             readCursorScale = { name ->
                 assertThat(name).isEqualTo("Input Leaf Mouse HID")
                 assertThat(listed).isTrue()
-                reads++
-                1.75
+                scales.removeFirst()
             },
         )
+        fun reopen(): Double {
+            service.closeVirtualMouse()
+            listed = false
+            assertThat(service.openVirtualMouse()).isTrue()
+            assertThat(MousePointerCompensation.cursorScale).isEqualTo(service.cursorScale)
+            return service.cursorScale
+        }
         try {
             assertThat(service.cursorScale).isEqualTo(0.0)
-            assertThat(service.openVirtualMouse()).isTrue()
-            assertThat(service.cursorScale).isEqualTo(1.75)
-            assertThat(MousePointerCompensation.cursorScale).isEqualTo(1.75)
-            service.closeVirtualMouse()
-            assertThat(service.openVirtualMouse()).isTrue()
-            assertThat(reads).isEqualTo(1)
+            assertThat(reopen()).isEqualTo(1.0)
+            assertThat(reopen()).isEqualTo(1.3125)
+            assertThat(reopen()).isEqualTo(1.3125)
         } finally {
             MousePointerCompensation.cursorScale = 1.0
         }

@@ -35,14 +35,12 @@ private const val TAG = "CursorOverlayService"
 class CursorOverlayService : Service() {
     
     private var windowManager: WindowManager? = null
-    private var cursorView: android.view.View? = null
-    private var isShowing = false
+    private var cursor: OverlayCursor? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var statusBarHeight = 0
     
     private lateinit var prefs: com.inputleaf.android.storage.AppPreferences
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
-    private var cursorLook = CursorLook()
     
     companion object {
         private var instance: CursorOverlayService? = null
@@ -70,6 +68,10 @@ class CursorOverlayService : Service() {
         val cursorX: StateFlow<Float> = _cursorX
         val cursorY: StateFlow<Float> = _cursorY
         val isVisible: StateFlow<Boolean> = _isVisible
+
+        /** False while Android draws the pointer and only the ripple or trail is ours. */
+        @Volatile var drawsArrow = true
+            private set
         
         fun updatePosition(x: Float, y: Float) {
             pendingX.set(x.toBits())
@@ -94,8 +96,9 @@ class CursorOverlayService : Service() {
             }
         }
         
-        fun show() {
-            Log.d(TAG, "show() called - instance=$instance")
+        fun show(arrow: Boolean = true) {
+            Log.d(TAG, "show() called - arrow=$arrow instance=$instance")
+            drawsArrow = arrow
             _isVisible.value = true
             scheduleMove()
             // Post to main thread
@@ -122,6 +125,8 @@ class CursorOverlayService : Service() {
             }
         }
         
+        fun isRunning(): Boolean = instance != null
+
         fun canDrawOverlays(context: Context): Boolean {
             return Settings.canDrawOverlays(context)
         }
@@ -132,13 +137,15 @@ class CursorOverlayService : Service() {
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         
+        val overlay = OverlayCursor(
+            this,
+            checkNotNull(windowManager),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        )
+        cursor = overlay
         prefs = com.inputleaf.android.storage.AppPreferences(this)
-        scope.launch {
-            prefs.cursorLook.collect { look ->
-                cursorLook = look
-                updateCursorImage()
-            }
-        }
+        scope.launch { prefs.cursorLook.collect(overlay::setLook) }
+        scope.launch { prefs.pointerAids.collect(overlay::setAids) }
         
         // Get status bar height for Y offset correction
         val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -152,19 +159,10 @@ class CursorOverlayService : Service() {
             Log.d(TAG, "isVisible was true on create, showing cursor")
             showCursorInternal()
         } else {
-            ensureCursorView(visible = false)
+            if (Settings.canDrawOverlays(this)) overlay.prepare()
         }
     }
     
-    private fun updateCursorImage() {
-        val imageView = cursorView as? android.widget.ImageView ?: return
-        CursorOverlayView.applyLook(imageView, cursorLook)
-        (imageView.layoutParams as? android.view.WindowManager.LayoutParams)?.let {
-            CursorOverlayView.resize(it, this, cursorLook)
-        }
-        moveCursorInternal(_cursorX.value, _cursorY.value)
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_SHOW -> showCursorInternal()
@@ -179,72 +177,25 @@ class CursorOverlayService : Service() {
     }
     
     private fun showCursorInternal() {
-        ensureCursorView(visible = true)
-    }
-
-    private fun ensureCursorView(visible: Boolean) {
-        Log.d(TAG, "ensureCursorView visible=$visible isShowing=$isShowing canDrawOverlays=${Settings.canDrawOverlays(this)}")
-        if (cursorView == null) {
-            if (!Settings.canDrawOverlays(this)) {
-                isShowing = false
-                return
-            }
-            val view = CursorOverlayView.create(this, cursorLook)
-            cursorView = view
-            val params = CursorOverlayView.layoutParams(
-                this,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WindowManager.LayoutParams.TYPE_PHONE
-                },
-                cursorLook, _cursorX.value, _cursorY.value,
-            )
-            try {
-                windowManager?.addView(view, params)
-                Log.d(TAG, "Cursor overlay added to window manager successfully")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to add cursor overlay", e)
-                cursorView = null
-                return
-            }
-        }
-        cursorView?.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
-        isShowing = visible
+        if (!Settings.canDrawOverlays(this)) return
+        moveCursorInternal(_cursorX.value, _cursorY.value)
+        cursor?.show(drawsArrow)
     }
 
     private fun hideCursorInternal() {
-        Log.d(TAG, "hideCursorInternal() called - isShowing=$isShowing")
-        cursorView?.visibility = android.view.View.INVISIBLE
-        isShowing = false
+        cursor?.hide()
     }
-    
+
     private fun moveCursorInternal(x: Float, y: Float) {
-        cursorView?.let { view ->
-            val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-            CursorOverlayView.place(params, cursorLook, x, y)
-            try {
-                windowManager?.updateViewLayout(view, params)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to update cursor layout: ${e.message}")
-            }
-        }
+        cursor?.move(x, y)
     }
-    
+
     override fun onDestroy() {
         try {
             scope.cancel()
         } catch (e: Exception) {}
-        hideCursorInternal()
-        cursorView?.let { view ->
-            try {
-                windowManager?.removeView(view)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to remove cursor overlay view on destroy: ${e.message}")
-            }
-        }
-        cursorView = null
+        cursor?.remove()
+        cursor = null
         instance = null
         super.onDestroy()
     }

@@ -22,4 +22,13 @@ internal object CursorOverlayPolicy {
             NativePointerState.NONE -> !expectsNativePointer
         }
     }
+
+    /** The ripple and trail around Android's own pointer. The overlay is on the phone's screen only. */
+    fun shouldShowAidsOnly(
+        aids: PointerAids,
+        onScreen: Boolean,
+        mouseEnabled: Boolean,
+        native: NativePointerState,
+        onPhoneDisplay: Boolean,
+    ): Boolean = aids.drawn && onScreen && mouseEnabled && onPhoneDisplay && native == NativePointerState.ACTIVE
 }

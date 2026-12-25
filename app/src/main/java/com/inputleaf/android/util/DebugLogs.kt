@@ -3,8 +3,17 @@ package com.inputleaf.android.util
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
+
+/**
+ * Android's accessibility option that clicks when a mouse rests. It also acts on the virtual mouse
+ * and pen, but not on Simple's injected events (#79). The setting's name is hidden from the SDK.
+ */
+fun isDwellClickOn(context: Context): Boolean = runCatching {
+    Settings.Secure.getInt(context.contentResolver, "accessibility_autoclick_enabled", 0) == 1
+}.getOrDefault(false)
 
 /** Serves only the debug log directory in log_paths.xml. */
 class DebugLogProvider : FileProvider()
@@ -37,7 +46,8 @@ object DebugLogs {
     /** Writes the logs to the cache and returns the share sheet for them. */
     fun shareIntent(context: Context, versionName: String, injectorLog: String?): Intent {
         val header = "Input Leaf $versionName · ${Build.MANUFACTURER} ${Build.MODEL} · " +
-            "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+            "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) · " +
+            "click when the pointer stops: ${if (isDwellClickOn(context)) "on" else "off"}"
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }
         val file = File(dir, "input-leaf-logs.txt")
         file.writeText(compose(header, readLogcat(MAX_LINES), injectorLog))

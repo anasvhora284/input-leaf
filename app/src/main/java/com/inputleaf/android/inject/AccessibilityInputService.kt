@@ -37,30 +37,16 @@ class AccessibilityInputService : AccessibilityService() {
     @Volatile private var isDragging = false
     private var lastStroke: GestureDescription.StrokeDescription? = null
     
-    private var windowManager: android.view.WindowManager? = null
-    private var cursorView: android.view.View? = null
+    private var cursor: com.inputleaf.android.service.OverlayCursor? = null
 
     private lateinit var prefs: com.inputleaf.android.storage.AppPreferences
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
-    private var cursorLook = com.inputleaf.android.service.CursorLook()
 
     private var keyboardBubble: KeyboardBubble? = null
 
-    /**
-     * Windows of one type stack in the order they were added, so the cursor is rebuilt
-     * after the keyboard bubble appears to stay on top of it. A fresh window through the
-     * usual path; re-adding the old view left it hidden and no longer moving.
-     */
+    /** Rebuilt after the keyboard bubble appears, because the newest window is on top. */
     fun bringCursorToFront() {
-        val old = cursorView ?: return
-        val visible = old.visibility == android.view.View.VISIBLE
-        runCatching { windowManager?.removeViewImmediate(old) }
-        cursorView = null
-        ensureCursorView(visible)
-        moveCursorInternal(
-            com.inputleaf.android.service.CursorOverlayService.cursorX.value,
-            com.inputleaf.android.service.CursorOverlayService.cursorY.value,
-        )
+        cursor?.rebuild()
     }
 
     /** Show, hide or update the keyboard bubble for ImeSwitcher's state. */
@@ -72,33 +58,22 @@ class AccessibilityInputService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         keyboardBubble = KeyboardBubble(this).also { it.refresh() }
-        windowManager = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+        val overlay = com.inputleaf.android.service.OverlayCursor(
+            this,
+            getSystemService(WINDOW_SERVICE) as android.view.WindowManager,
+            android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        )
+        cursor = overlay
         Log.d(TAG, "AccessibilityInputService connected")
         
         prefs = com.inputleaf.android.storage.AppPreferences(this)
-        scope.launch {
-            prefs.cursorLook.collect { look ->
-                cursorLook = look
-                updateCursorImage()
-            }
-        }
+        scope.launch { prefs.cursorLook.collect(overlay::setLook) }
+        scope.launch { prefs.pointerAids.collect(overlay::setAids) }
         if (com.inputleaf.android.service.CursorOverlayService.isVisible.value) {
             showCursorInternal()
         } else {
-            ensureCursorView(visible = false)
+            overlay.prepare()
         }
-    }
-
-    private fun updateCursorImage() {
-        val imageView = cursorView as? android.widget.ImageView ?: return
-        com.inputleaf.android.service.CursorOverlayView.applyLook(imageView, cursorLook)
-        (imageView.layoutParams as? android.view.WindowManager.LayoutParams)?.let {
-            com.inputleaf.android.service.CursorOverlayView.resize(it, this, cursorLook)
-        }
-        moveCursorInternal(
-            com.inputleaf.android.service.CursorOverlayService.cursorX.value,
-            com.inputleaf.android.service.CursorOverlayService.cursorY.value,
-        )
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -113,10 +88,8 @@ class AccessibilityInputService : AccessibilityService() {
         try {
             scope.cancel()
         } catch (e: Exception) {}
-        cursorView?.let {
-            runCatching { windowManager?.removeView(it) }
-        }
-        cursorView = null
+        cursor?.remove()
+        cursor = null
         instance = null
         super.onDestroy()
     }
@@ -166,44 +139,19 @@ class AccessibilityInputService : AccessibilityService() {
     }
 
     fun showCursorInternal() {
-        ensureCursorView(visible = true)
-    }
-
-    private fun ensureCursorView(visible: Boolean) {
-        if (cursorView == null) {
-            val view = com.inputleaf.android.service.CursorOverlayView.create(this, cursorLook)
-            val params = com.inputleaf.android.service.CursorOverlayView.layoutParams(
-                this,
-                android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                cursorLook,
-                com.inputleaf.android.service.CursorOverlayService.cursorX.value,
-                com.inputleaf.android.service.CursorOverlayService.cursorY.value,
-            )
-            try {
-                windowManager?.addView(view, params)
-                cursorView = view
-                Log.i(TAG, "Cursor overlay view attached")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to add cursor overlay", e)
-                return
-            }
-        }
-        cursorView?.visibility = if (visible) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        moveCursorInternal(
+            com.inputleaf.android.service.CursorOverlayService.cursorX.value,
+            com.inputleaf.android.service.CursorOverlayService.cursorY.value,
+        )
+        cursor?.show(com.inputleaf.android.service.CursorOverlayService.drawsArrow)
     }
 
     fun hideCursorInternal() {
-        cursorView?.visibility = android.view.View.INVISIBLE
+        cursor?.hide()
     }
 
     fun moveCursorInternal(x: Float, y: Float) {
-        val view = cursorView ?: return
-        val params = view.layoutParams as? android.view.WindowManager.LayoutParams ?: return
-        com.inputleaf.android.service.CursorOverlayView.place(params, cursorLook, x, y)
-        try {
-            windowManager?.updateViewLayout(view, params)
-        } catch (e: Exception) {
-            // View might not be attached
-        }
+        cursor?.move(x, y)
     }
 
     fun injectTap(x: Float, y: Float): Boolean {

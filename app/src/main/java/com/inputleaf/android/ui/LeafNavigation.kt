@@ -89,6 +89,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
     val pointerDevice by viewModel.pointerDevice.collectAsState(initial = PointerDevice.MOUSE)
     val keepDevicesAttached by viewModel.keepDevicesAttached.collectAsState(initial = false)
     val mouseSpeed by viewModel.mouseSpeed.collectAsState(initial = MouseSpeed.default)
+    val pointerAids by viewModel.pointerAids.collectAsState(initial = com.inputleaf.android.service.PointerAids())
     val scrollSpeed by viewModel.scrollSpeed.collectAsState(initial = ScrollSpeed.default)
     val shizukuAvailable by viewModel.shizukuAvailable.collectAsState(initial = false)
     val rootGranted by viewModel.rootGranted.collectAsState(initial = false)
@@ -358,6 +359,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     pointerDevice = pointerDevice,
                     mouseSpeed = mouseSpeed,
                     scrollSpeed = scrollSpeed,
+                    pointerAids = pointerAids,
                     keepDevicesAttached = keepDevicesAttached,
                     shizukuAvailable = shizukuAvailable,
                     rootGranted = rootGranted,
@@ -380,6 +382,7 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     onPointerDeviceChange = { viewModel.savePointerDevice(it) },
                     onMouseSpeedChange = { viewModel.saveMouseSpeed(it) },
                     onScrollSpeedChange = { viewModel.saveScrollSpeed(it) },
+                    onPointerAidsChange = { viewModel.savePointerAids(it) },
                     onKeepDevicesAttachedChange = { viewModel.saveKeepDevicesAttached(it) },
                     onRequestOverlayPermission = {
                         context.startActivity(
