@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -29,6 +30,14 @@ class DebugLogsTest {
         val text = DebugLogs.compose("h", "", null)
         assertThat(text).contains("=== App ===\n(no lines)")
         assertThat(text).contains("=== Injector (Shizuku/root) ===\n(not running)")
+    }
+
+    @Test
+    fun `Android's click when the pointer stops is read from its setting`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        assertThat(isDwellClickOn(context)).isFalse()
+        Settings.Secure.putInt(context.contentResolver, "accessibility_autoclick_enabled", 1)
+        assertThat(isDwellClickOn(context)).isTrue()
     }
 
     @Test
@@ -58,6 +67,7 @@ class DebugLogsTest {
         Robolectric.buildContentProvider(DebugLogProvider::class.java).create(info)
         val text = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
         assertThat(text).startsWith("Input Leaf 1.4.7-beta.1 (17) · ")
+        assertThat(text).contains("click when the pointer stops: off")
         assertThat(text).contains("=== Injector (Shizuku/root) ===\ninjector line")
     }
 }

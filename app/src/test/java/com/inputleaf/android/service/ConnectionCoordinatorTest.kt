@@ -430,6 +430,29 @@ class ConnectionCoordinatorTest {
     }
 
     @Test
+    fun `slow moves keep the pointer back and a new screen size starts from where it is`() {
+        var now = 0L
+        val coordinator = ConnectionCoordinator { now }
+        coordinator.updateScreenBounds(1000, 2000)
+        coordinator.setSlowMoves(true)
+        val plan = coordinator.startConnect("192.168.1.10", "Phone")
+        coordinator.onConnectOk("192.168.1.10", "Phone", plan.generation)
+        coordinator.processEvent(InputLeapEvent.Enter(500, 1000, 1, 0), plan.generation)
+        for (x in 501..550) {
+            now += 8_000_000
+            coordinator.processEvent(InputLeapEvent.MouseMoveAbs(x, 1000), plan.generation)
+        }
+        assertThat(coordinator.currentMouseX).isEqualTo(520f)
+        assertThat(coordinator.updateScreenBounds(2000, 1000))
+            .isEqualTo(ScreenBoundsUpdatePlan.SendDinf(2000, 1000, 520, 1000))
+
+        coordinator.setSlowMoves(false)
+        coordinator.processEvent(InputLeapEvent.InfoAck(), plan.generation)
+        coordinator.processEvent(InputLeapEvent.MouseMoveAbs(550, 900), plan.generation)
+        assertThat(coordinator.currentMouseX).isEqualTo(550f)
+    }
+
+    @Test
     fun `a mouse speed changed during the handshake is sent once connected`() {
         val coordinator = ConnectionCoordinator()
         coordinator.updateScreenBounds(1000, 2000)

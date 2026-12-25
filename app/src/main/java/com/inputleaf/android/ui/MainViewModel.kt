@@ -193,6 +193,7 @@ class MainViewModel @JvmOverloads constructor(
     val keepDevicesAttached: Flow<Boolean> = prefs.keepDevicesAttached
     val scrollSpeed: Flow<Int> = prefs.scrollSpeed
     val mouseSpeed: Flow<Int> = prefs.mouseSpeed
+    val pointerAids: Flow<com.inputleaf.android.service.PointerAids> = prefs.pointerAids
     val connectionTransportPolicy: Flow<ConnectionTransportPolicy> =
         prefs.connectionTransportPolicy
 
@@ -339,6 +340,9 @@ class MainViewModel @JvmOverloads constructor(
     }
     fun saveMouseSpeed(percent: Int) {
         viewModelScope.launch { prefs.saveMouseSpeed(percent) }
+    }
+    fun savePointerAids(aids: com.inputleaf.android.service.PointerAids) {
+        viewModelScope.launch { prefs.savePointerAids(aids) }
     }
 
     fun savePointerDevice(device: PointerDevice) {

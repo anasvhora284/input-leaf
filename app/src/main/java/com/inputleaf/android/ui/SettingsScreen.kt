@@ -46,7 +46,10 @@ import com.inputleaf.android.ui.components.ColorPickerDialog
 import com.inputleaf.android.service.CursorHotspot
 import com.inputleaf.android.service.CursorLook
 import com.inputleaf.android.service.CursorSize
+import com.inputleaf.android.service.PointerAids
+import com.inputleaf.android.util.isDwellClickOn
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.inputleaf.android.R
 import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.inject.MouseSpeed
@@ -81,6 +84,7 @@ fun SettingsScreen(
     pointerDevice: PointerDevice,
     mouseSpeed: Int = MouseSpeed.default,
     scrollSpeed: Int = ScrollSpeed.default,
+    pointerAids: PointerAids = PointerAids(),
     keepDevicesAttached: Boolean = false,
     shizukuAvailable: Boolean,
     rootGranted: Boolean,
@@ -101,6 +105,7 @@ fun SettingsScreen(
     onPointerDeviceChange: (PointerDevice) -> Unit,
     onMouseSpeedChange: (Int) -> Unit = {},
     onScrollSpeedChange: (Int) -> Unit = {},
+    onPointerAidsChange: (PointerAids) -> Unit = {},
     onKeepDevicesAttachedChange: (Boolean) -> Unit = {},
     onRequestOverlayPermission: () -> Unit,
     onDeleteFingerprint: (String) -> Unit,
@@ -134,6 +139,13 @@ fun SettingsScreen(
     var showRegenerateConfirm by remember { mutableStateOf(false) }
     var showTrustedServersSheet by remember { mutableStateOf(false) }
     var showAuthorDialog by remember { mutableStateOf(false) }
+
+    // Read again after a trip to Android's settings, where it is changed.
+    var dwellClick by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        dwellClick = isDwellClickOn(context)
+        onPauseOrDispose { }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // Shizuku and root move Android's own pointer: the overlay cursor and its look only
@@ -492,6 +504,66 @@ fun SettingsScreen(
                                     speed = ScrollSpeed,
                                     percent = scrollSpeed,
                                     onPercentChange = onScrollSpeedChange,
+                                    shapes = shapes,
+                                )
+                            }
+                        }
+
+                        if (usesPrivilegedInput && pointerDevice != PointerDevice.SIMPLE && dwellClick) {
+                            NoticeCard(
+                                icon = Icons.Rounded.Warning,
+                                title = "Android clicks when the pointer stops",
+                                body = "An accessibility setting on this device clicks for you when the mouse rests. Turn off \"Click after pointer stops moving\" (also called \"Dwell timing\" or \"Autoclick\") if you don't want that.",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                onClick = {
+                                    try {
+                                        context.startActivity(
+                                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            )
+                        }
+
+                        SectionHeader("E-ink and slow screens")
+                        // The ring and trail are drawn over other apps, so turning one on asks for that.
+                        val saveDrawnAid: (PointerAids, Boolean) -> Unit = { aids, on ->
+                            onPointerAidsChange(aids)
+                            if (on && !cursorAvailable) onRequestOverlayPermission()
+                        }
+                        fun drawnSubtitle(on: Boolean, text: String) =
+                            if (on && !cursorAvailable) "Needs overlay permission or Accessibility" else text
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.CenterFocusStrong,
+                                    title = "Slow down for small targets",
+                                    subtitle = "Move your hand slowly and the pointer gets more precise. Fast moves keep your mouse speed.",
+                                    checked = pointerAids.slowMoves,
+                                    onCheckedChange = { onPointerAidsChange(pointerAids.copy(slowMoves = it)) },
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.RadioButtonUnchecked,
+                                    title = "Ring when the pointer stops",
+                                    subtitle = drawnSubtitle(pointerAids.stopRing, "Shows for a moment, so you can see where the pointer landed."),
+                                    checked = pointerAids.stopRing,
+                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(stopRing = it), it) },
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Animation,
+                                    title = "Pointer trail",
+                                    subtitle = drawnSubtitle(pointerAids.trail, "Leaves copies of the pointer behind while it moves."),
+                                    checked = pointerAids.trail,
+                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(trail = it), it) },
                                     shapes = shapes,
                                 )
                             }

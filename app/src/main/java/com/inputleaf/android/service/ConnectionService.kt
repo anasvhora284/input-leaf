@@ -113,6 +113,7 @@ class ConnectionService : Service() {
     }
     @Volatile private var lastAppClipTimestamp = Long.MIN_VALUE
     @Volatile private var scrollSpeedPercent = ScrollSpeed.default
+    @Volatile private var pointerAids = PointerAids()
     private var shizukuRecoveryJob: Job? = null
     @Volatile private var leaveDebounceJob: Job? = null
     @Volatile private var hidMouseIdleJob: Job? = null
@@ -245,6 +246,14 @@ class ConnectionService : Service() {
 
         scope.launch {
             prefs.mouseSpeed.collect { sendBounds(coordinator.setMouseSpeed(it)) }
+        }
+
+        scope.launch {
+            prefs.pointerAids.collect { aids ->
+                coordinator.setSlowMoves(aids.slowMoves)
+                pointerAids = aids
+                applyCursorOverlay()
+            }
         }
 
         scope.launch {
@@ -579,19 +588,28 @@ class ConnectionService : Service() {
             "Cursor overlay show=$show native=${inj?.nativePointerState()} " +
                 "expectsNative=${inj?.expectsNativePointer() == true} onScreen=${coordinator.isPointerOnScreen}",
         )
-        if (show) {
-            showCursorOverlay()
+        val aidsOnly = !show && CursorOverlayPolicy.shouldShowAidsOnly(
+            aids = pointerAids,
+            onScreen = coordinator.isPointerOnScreen,
+            mouseEnabled = coordinator.mouseEnabled,
+            native = inj?.nativePointerState() ?: NativePointerState.NONE,
+            onPhoneDisplay = pointerDisplayId == Display.DEFAULT_DISPLAY,
+        )
+        if (show || aidsOnly) {
+            showCursorOverlay(arrow = show)
         } else {
             hideCursorOverlay()
         }
     }
 
-    private fun showCursorOverlay() {
+    private fun showCursorOverlay(arrow: Boolean) {
         if (!canShowCursor()) {
             Log.w(TAG, "Cannot show cursor — no overlay permission and accessibility is off")
             return
         }
-        CursorOverlayService.show()
+        // The permission may have been granted after this service started.
+        if (!CursorOverlayService.isRunning()) startService(Intent(this, CursorOverlayService::class.java))
+        CursorOverlayService.show(arrow)
     }
 
     private fun canShowCursor(): Boolean =
@@ -718,7 +736,7 @@ class ConnectionService : Service() {
     }
 
     private fun updateCursorPosition(x: Float, y: Float) {
-        if (!cursorOverlayEnabled) return
+        if (!cursorOverlayEnabled && !pointerAids.drawn) return
         CursorOverlayService.updatePosition(x, y)
     }
 
@@ -964,6 +982,7 @@ class ConnectionService : Service() {
             val moved = displayId != pointerDisplayId
             if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
             pointerDisplayId = displayId
+            if (moved) applyCursorOverlay()
             applyScreenBounds()
             // Its own job, so a second display event can't cancel it before it runs.
             if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }

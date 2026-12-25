@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.common.truth.Truth.assertThat
+import com.inputleaf.android.service.PointerAids
 import com.inputleaf.android.service.CursorColor
 import com.inputleaf.android.service.CursorLook
 import kotlinx.coroutines.CoroutineScope
@@ -83,9 +84,12 @@ class AppPreferencesTest {
         withPreferences { prefs, _ ->
             assertThat(prefs.mouseSpeed.first()).isEqualTo(100)
             prefs.saveMouseSpeed(50)
+            assertThat(prefs.pointerAids.first()).isEqualTo(PointerAids())
+            prefs.savePointerAids(PointerAids(slowMoves = true, stopRing = false, trail = true))
         }
         withPreferences { prefs, _ ->
             assertThat(prefs.mouseSpeed.first()).isEqualTo(50)
+            assertThat(prefs.pointerAids.first()).isEqualTo(PointerAids(slowMoves = true, trail = true))
             assertThat(prefs.scrollSpeed.first()).isEqualTo(100)
         }
     }

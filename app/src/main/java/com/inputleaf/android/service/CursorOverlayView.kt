@@ -8,7 +8,7 @@ import android.view.WindowManager
 import android.widget.ImageView
 import com.inputleaf.android.R
 
-/** Shared view/window set-up for the two overlay hosts (CursorOverlayService, AccessibilityInputService). */
+/** View and window set-up for [OverlayCursor]. */
 object CursorOverlayView {
     fun create(context: Context, look: CursorLook): ImageView =
         ImageView(context).apply {
@@ -33,8 +33,8 @@ object CursorOverlayView {
         )
     }
 
-    fun layoutParams(context: Context, type: Int, look: CursorLook, x: Float, y: Float): WindowManager.LayoutParams {
-        val size = look.windowSizePx(context.resources.displayMetrics.density)
+    fun layoutParams(context: Context, type: Int, look: CursorLook, x: Float, y: Float, padding: Int): WindowManager.LayoutParams {
+        val size = look.windowSizePx(context.resources.displayMetrics.density) + 2 * padding
         return WindowManager.LayoutParams(
             size,
             size,
@@ -51,21 +51,14 @@ object CursorOverlayView {
                 // Otherwise a display cutout can move the window origin away from the screen's (0, 0).
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
-            place(this, look, x, y)
+            place(this, look, x, y, padding)
         }
     }
 
-    /** Match the window to [look]'s size; the caller then places and updates the layout. */
-    fun resize(params: WindowManager.LayoutParams, context: Context, look: CursorLook) {
-        val size = look.windowSizePx(context.resources.displayMetrics.density)
-        params.width = size
-        params.height = size
-    }
-
-    /** Position [params] so the arrow tip is at ([x], [y]). Used for both the first show and every move. */
-    fun place(params: WindowManager.LayoutParams, look: CursorLook, x: Float, y: Float) {
-        val (wx, wy) = look.hotspot.windowOrigin(x, y, params.width)
-        params.x = wx
-        params.y = wy
+    /** Position [params] so the arrow tip is at ([x], [y]), with [padding] pixels around the arrow. */
+    fun place(params: WindowManager.LayoutParams, look: CursorLook, x: Float, y: Float, padding: Int) {
+        val (wx, wy) = look.hotspot.windowOrigin(x, y, params.width - 2 * padding)
+        params.x = wx - padding
+        params.y = wy - padding
     }
 }
