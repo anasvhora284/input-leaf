@@ -72,10 +72,10 @@ object UpdateService {
             versionName = "1.5.0",
             versionCode = 27,
             highlights = listOf(
+                "Some settings moved: Mouse speed, Scroll speed, Show cursor and Cursor style used to be directly in Settings → Input. They are now in Settings → Input → Pointer options. Your choices are kept.",
                 "External monitors, with Shizuku or root: when Android moves the pointer to a monitor you plug in, the Mouse pointer uses the monitor's full size. This is new, so please report how it works for you.",
                 "Mouse speed: a new slider in Settings → Input → Pointer options sets how fast the pointer moves on this device only.",
                 "Scroll speed is a slider now too, and both have a reset button.",
-                "Settings → Input is shorter: the speeds, cursor style and other pointer settings now have their own Pointer options page.",
                 "E-ink and slow screens: three new switches in Pointer options slow the pointer down for small targets, show a ripple where it stops, and leave a trail while it moves.",
                 "Input Leaf now tells you when Android's own accessibility setting is clicking for you whenever the pointer rests.",
                 "Shizuku and root: scrolling and right-click work in Stylus mode.",
