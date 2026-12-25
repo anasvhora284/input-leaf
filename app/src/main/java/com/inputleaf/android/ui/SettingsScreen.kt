@@ -158,7 +158,8 @@ fun SettingsScreen(
 
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let(SettingsPage::valueOf)
-    BackHandler(enabled = page != null) { pageName = null }
+    val goBack = { pageName = page?.parent?.name }
+    BackHandler(enabled = page != null) { goBack() }
     // A fresh page starts with the large app bar expanded.
     LaunchedEffect(page) { scrollBehavior.state.heightOffset = 0f }
 
@@ -180,7 +181,7 @@ fun SettingsScreen(
             LargeFlexibleTopAppBar(
                 title = { Text(page?.title ?: "Settings") },
                 navigationIcon = {
-                    IconButton(onClick = { if (page != null) pageName = null else onBack() }) {
+                    IconButton(onClick = { if (page != null) goBack() else onBack() }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                     }
                 },
@@ -192,7 +193,7 @@ fun SettingsScreen(
             targetState = page,
             modifier = Modifier.padding(padding),
             transitionSpec = {
-                val forward = targetState != null
+                val forward = targetState?.parent == initialState && targetState != null
                 val dir = if (forward) 1 else -1
                 (slideInHorizontally { it * dir } + fadeIn()) togetherWith
                     (slideOutHorizontally { -it * dir } + fadeOut())
@@ -400,7 +401,7 @@ fun SettingsScreen(
                                         "shizuku" -> "Shizuku"
                                         "root" -> "Root"
                                         "accessibility" -> "Accessibility"
-                                        else -> "Auto (Shizuku, then root, then Accessibility)"
+                                        else -> "Auto · using ${if (!usesPrivilegedInput) "Accessibility" else if (rootGranted && !shizukuAvailable) "root" else "Shizuku"}"
                                     },
                                     shapes = shapes,
                                     onClick = { showInputMethodDialog = true },
@@ -442,7 +443,7 @@ fun SettingsScreen(
                                             )
                                             if (pointerDevice == PointerDevice.SIMPLE) {
                                                 Text(
-                                                    "Input Leaf draws its own cursor. Use this if the pointer jumps or misses the screen edges.",
+                                                    "Input Leaf draws its own cursor.",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier.padding(top = 8.dp),
                                                 )
@@ -468,11 +469,20 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                            row { shapes ->
+                                SettingsRow(
+                                    icon = Icons.Rounded.Tune,
+                                    title = "Pointer options",
+                                    subtitle = if (cursorBroken) "The cursor needs a permission" else "Speed, cursor, ripple and trail",
+                                    shapes = shapes,
+                                    onClick = { pageName = SettingsPage.Pointer.name },
+                                )
+                            }
                             if (usesPrivilegedInput) row { shapes ->
                                 SettingsSwitchRow(
                                     icon = Icons.Rounded.Link,
                                     title = "Keep mouse and keyboard attached",
-                                    subtitle = "Apps stop reloading, but the on-screen keyboard stays hidden while connected.",
+                                    subtitle = "Stops apps reloading, but hides the on-screen keyboard while connected.",
                                     checked = keepDevicesAttached,
                                     onCheckedChange = onKeepDevicesAttachedChange,
                                     shapes = shapes,
@@ -485,26 +495,6 @@ fun SettingsScreen(
                                             ),
                                         )
                                     },
-                                )
-                            }
-                            row { shapes ->
-                                SettingsSpeedRow(
-                                    icon = Icons.Rounded.Speed,
-                                    title = "Mouse speed",
-                                    speed = MouseSpeed,
-                                    percent = mouseSpeed,
-                                    onPercentChange = onMouseSpeedChange,
-                                    shapes = shapes,
-                                )
-                            }
-                            row { shapes ->
-                                SettingsSpeedRow(
-                                    icon = Icons.Rounded.SwipeVertical,
-                                    title = "Scroll speed",
-                                    speed = ScrollSpeed,
-                                    percent = scrollSpeed,
-                                    onPercentChange = onScrollSpeedChange,
-                                    shapes = shapes,
                                 )
                             }
                         }
@@ -527,9 +517,45 @@ fun SettingsScreen(
                                 },
                             )
                         }
+                    }
+                    SettingsPage.Pointer -> {
+                        SectionHeader("Speed")
+                        SettingsGroup {
+                            row { shapes ->
+                                SettingsSpeedRow(
+                                    icon = Icons.Rounded.Speed,
+                                    title = "Mouse speed",
+                                    speed = MouseSpeed,
+                                    percent = mouseSpeed,
+                                    onPercentChange = onMouseSpeedChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSpeedRow(
+                                    icon = Icons.Rounded.SwipeVertical,
+                                    title = "Scroll speed",
+                                    speed = ScrollSpeed,
+                                    percent = scrollSpeed,
+                                    onPercentChange = onScrollSpeedChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.CenterFocusStrong,
+                                    title = "Slow down for small targets",
+                                    subtitle = "More precise when you move slowly.",
+                                    checked = pointerAids.slowMoves,
+                                    onCheckedChange = { onPointerAidsChange(pointerAids.copy(slowMoves = it)) },
+                                    shapes = shapes,
+                                )
+                            }
+                        }
 
-                        SectionHeader("E-ink and slow screens")
-                        // The ring and trail are drawn over other apps, so turning one on asks for that.
+                        SectionHeader("Look")
+                        if (cursorBroken) overlayNotice()
+                        // The ripple and trail are drawn over other apps, so turning one on asks for that.
                         val saveDrawnAid: (PointerAids, Boolean) -> Unit = { aids, on ->
                             onPointerAidsChange(aids)
                             if (on && !cursorAvailable) onRequestOverlayPermission()
@@ -537,47 +563,12 @@ fun SettingsScreen(
                         fun drawnSubtitle(on: Boolean, text: String) =
                             if (on && !cursorAvailable) "Needs overlay permission or Accessibility" else text
                         SettingsGroup {
-                            row { shapes ->
-                                SettingsSwitchRow(
-                                    icon = Icons.Rounded.CenterFocusStrong,
-                                    title = "Slow down for small targets",
-                                    subtitle = "Move your hand slowly and the pointer gets more precise. Fast moves keep your mouse speed.",
-                                    checked = pointerAids.slowMoves,
-                                    onCheckedChange = { onPointerAidsChange(pointerAids.copy(slowMoves = it)) },
-                                    shapes = shapes,
-                                )
-                            }
-                            row { shapes ->
-                                SettingsSwitchRow(
-                                    icon = Icons.Rounded.RadioButtonUnchecked,
-                                    title = "Ring when the pointer stops",
-                                    subtitle = drawnSubtitle(pointerAids.stopRing, "Shows for a moment, so you can see where the pointer landed."),
-                                    checked = pointerAids.stopRing,
-                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(stopRing = it), it) },
-                                    shapes = shapes,
-                                )
-                            }
-                            row { shapes ->
-                                SettingsSwitchRow(
-                                    icon = Icons.Rounded.Animation,
-                                    title = "Pointer trail",
-                                    subtitle = drawnSubtitle(pointerAids.trail, "Leaves copies of the pointer behind while it moves."),
-                                    checked = pointerAids.trail,
-                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(trail = it), it) },
-                                    shapes = shapes,
-                                )
-                            }
-                        }
-
-                        if (usesOverlayCursor) {
-                            SectionHeader("Cursor")
-                            if (!cursorAvailable) overlayNotice()
-                            SettingsGroup {
+                            if (usesOverlayCursor) {
                                 row { shapes ->
                                     SettingsSwitchRow(
                                         icon = Icons.Rounded.Visibility,
-                                        title = "Show cursor overlay",
-                                        subtitle = if (cursorAvailable) "Display cursor when active" else "Needs overlay permission or Accessibility",
+                                        title = "Show cursor",
+                                        subtitle = if (cursorAvailable) null else "Needs overlay permission or Accessibility",
                                         checked = showCursor,
                                         onCheckedChange = onShowCursorChange,
                                         enabled = cursorAvailable,
@@ -600,26 +591,46 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            // The plain overlay sits below the notification panel; the Accessibility one does not.
-                            if (showCursor && cursorAvailable && !accessibilityAvailable) {
-                                val onAccessibilityShortcut: () -> Unit = {
-                                    try {
-                                        context.startActivity(
-                                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                    } catch (_: Exception) {
-                                        Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                NoticeCard(
-                                    icon = Icons.Rounded.Info,
-                                    title = "Cursor in notification panel",
-                                    body = "Enable Accessibility Service for cursor visibility over the notification shade.",
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    onClick = onAccessibilityShortcut,
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Sensors,
+                                    title = "Ripple when the pointer stops",
+                                    subtitle = drawnSubtitle(pointerAids.stopRipple, "Marks where the pointer landed. Helps on e-ink."),
+                                    checked = pointerAids.stopRipple,
+                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(stopRipple = it), it) },
+                                    shapes = shapes,
                                 )
                             }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Animation,
+                                    title = "Pointer trail",
+                                    subtitle = drawnSubtitle(pointerAids.trail, "Leaves copies behind while it moves. Helps on e-ink."),
+                                    checked = pointerAids.trail,
+                                    onCheckedChange = { saveDrawnAid(pointerAids.copy(trail = it), it) },
+                                    shapes = shapes,
+                                )
+                            }
+                        }
+                        // The plain overlay sits below the notification panel; the Accessibility one does not.
+                        if (usesOverlayCursor && showCursor && cursorAvailable && !accessibilityAvailable) {
+                            val onAccessibilityShortcut: () -> Unit = {
+                                try {
+                                    context.startActivity(
+                                        Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Unable to open Accessibility Settings", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            NoticeCard(
+                                icon = Icons.Rounded.Info,
+                                title = "Cursor in notification panel",
+                                body = "Enable Accessibility Service for cursor visibility over the notification shade.",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                onClick = onAccessibilityShortcut,
+                            )
                         }
                     }
                     SettingsPage.Security -> {
@@ -1252,10 +1263,11 @@ private fun openUrl(context: android.content.Context, url: String) {
 }
 
 
-/** The pages reachable from the Settings hub; [title] doubles as the top bar title. */
-private enum class SettingsPage(val title: String) {
+/** The pages reachable from the Settings hub; [title] doubles as the top bar title and back goes to [parent]. */
+private enum class SettingsPage(val title: String, val parent: SettingsPage? = null) {
     Connection("Connection"),
     Input("Input"),
+    Pointer("Pointer options", parent = Input),
     Security("Security"),
     Updates("Updates"),
     Help("Help & about"),

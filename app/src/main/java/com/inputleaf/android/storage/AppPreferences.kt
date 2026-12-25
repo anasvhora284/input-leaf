@@ -56,7 +56,7 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         private val KEY_SCROLL_SPEED     = intPreferencesKey("scroll_speed_percent")
         private val KEY_MOUSE_SPEED      = intPreferencesKey("mouse_speed_percent")
         private val KEY_SLOW_MOVES       = booleanPreferencesKey("pointer_slow_moves")
-        private val KEY_STOP_RING        = booleanPreferencesKey("pointer_stop_ring")
+        private val KEY_STOP_RIPPLE      = booleanPreferencesKey("pointer_stop_ripple")
         private val KEY_POINTER_TRAIL    = booleanPreferencesKey("pointer_trail")
         private val KEY_SERVER_NAMES     = stringPreferencesKey("server_display_names")
         private val KEY_LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
@@ -152,7 +152,7 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         dataStore.data.map {
             PointerAids(
                 slowMoves = it[KEY_SLOW_MOVES] ?: false,
-                stopRing = it[KEY_STOP_RING] ?: false,
+                stopRipple = it[KEY_STOP_RIPPLE] ?: false,
                 trail = it[KEY_POINTER_TRAIL] ?: false,
             )
         }.distinctUntilChanged()
@@ -321,7 +321,7 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
 
     suspend fun savePointerAids(aids: PointerAids) = dataStore.edit {
         it[KEY_SLOW_MOVES] = aids.slowMoves
-        it[KEY_STOP_RING] = aids.stopRing
+        it[KEY_STOP_RIPPLE] = aids.stopRipple
         it[KEY_POINTER_TRAIL] = aids.trail
     }
 

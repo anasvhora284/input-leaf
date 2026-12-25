@@ -23,7 +23,7 @@ internal object CursorOverlayPolicy {
         }
     }
 
-    /** The ring and trail around Android's own pointer. The overlay is on the phone's screen only. */
+    /** The ripple and trail around Android's own pointer. The overlay is on the phone's screen only. */
     fun shouldShowAidsOnly(
         aids: PointerAids,
         onScreen: Boolean,

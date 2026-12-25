@@ -69,7 +69,7 @@ class CursorOverlayService : Service() {
         val cursorY: StateFlow<Float> = _cursorY
         val isVisible: StateFlow<Boolean> = _isVisible
 
-        /** False while Android draws the pointer and only the ring or trail is ours. */
+        /** False while Android draws the pointer and only the ripple or trail is ours. */
         @Volatile var drawsArrow = true
             private set
         

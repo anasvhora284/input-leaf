@@ -4,11 +4,11 @@ package com.inputleaf.android.service
 data class PointerAids(
     /** Slow hand movements move the pointer less; see SlowMoves. */
     val slowMoves: Boolean = false,
-    /** A ring around the pointer for a moment after it stops. */
-    val stopRing: Boolean = false,
+    /** A ripple in the arrow's shape when the pointer stops. */
+    val stopRipple: Boolean = false,
     /** Copies of the pointer left behind while it moves. */
     val trail: Boolean = false,
 ) {
     /** Whether anything has to be drawn on the screen. */
-    val drawn: Boolean get() = stopRing || trail
+    val drawn: Boolean get() = stopRipple || trail
 }

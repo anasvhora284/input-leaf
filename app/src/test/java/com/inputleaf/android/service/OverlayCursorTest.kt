@@ -45,7 +45,7 @@ class OverlayCursorTest {
     }
 
     @Test
-    fun `without the aids there is one window and no ring`() {
+    fun `without the aids there is one window and no ripple`() {
         cursor.show(arrow = true)
         cursor.move(100f, 100f)
         idle(200)
@@ -54,10 +54,10 @@ class OverlayCursorTest {
     }
 
     @Test
-    fun `the arrow tip stays on the point with and without the ring's padding`() {
-        for (style in listOf("default", "leaf")) for (ring in listOf(false, true)) {
+    fun `the arrow tip stays on the point with and without the ripple's padding`() {
+        for (style in listOf("default", "leaf")) for (ripple in listOf(false, true)) {
             cursor.setLook(CursorLook(style = style))
-            cursor.setAids(PointerAids(stopRing = ring))
+            cursor.setAids(PointerAids(stopRipple = ripple))
             cursor.show(arrow = true)
             cursor.move(200f, 300f)
             val view = windows.single()
@@ -70,8 +70,8 @@ class OverlayCursorTest {
     }
 
     @Test
-    fun `around Android's pointer the ring shows after a stop, then goes away`() {
-        cursor.setAids(PointerAids(stopRing = true))
+    fun `around Android's pointer the ripple shows after a stop, then goes away`() {
+        cursor.setAids(PointerAids(stopRipple = true))
         cursor.show(arrow = false)
         cursor.move(200f, 200f)
         assertThat(shown()).isEmpty()
@@ -93,7 +93,7 @@ class OverlayCursorTest {
 
     @Test
     fun `a trail never lies under the pointer, so no click lands on two windows`() {
-        cursor.setAids(PointerAids(trail = true, stopRing = true))
+        cursor.setAids(PointerAids(trail = true, stopRipple = true))
         cursor.show(arrow = true)
         var most = 0
         val path = (0..60).map { it * 15f } + (60 downTo 0).map { it * 15f }
@@ -107,5 +107,34 @@ class OverlayCursorTest {
         assertThat(shown()).hasSize(1)
         cursor.remove()
         assertThat(windows).isEmpty()
+    }
+
+    @Test
+    fun `the ripple surrounds the cursor evenly and fits its window`() {
+        cursor.setAids(PointerAids(stopRipple = true))
+        for (arrow in listOf(true, false)) for (style in listOf("default", "leaf")) for (size in CursorSize.entries) {
+            cursor.setLook(CursorLook(style = style, size = size))
+            cursor.show(arrow)
+            cursor.move(200f, 300f)
+            idle(1000)
+            val view = windows.single()
+            val at = view.layoutParams as WindowManager.LayoutParams
+            val ripple = view.foreground as OverlayCursor.Ripple
+            assertThat(ripple.progress).isEqualTo(1f)
+            assertThat(view.scaleX).isEqualTo(if (arrow && style == "leaf") -1f else 1f)
+            val reach = ripple.reach()
+            assertThat(reach.left).isAtLeast(0f)
+            assertThat(reach.top).isAtLeast(0f)
+            assertThat(reach.right).isAtMost(at.width.toFloat())
+            assertThat(reach.bottom).isAtMost(at.height.toFloat())
+            // The last outline is twice the cursor, so the cursor's tip is a quarter in from its corner.
+            val tipX = 200f - at.x
+            val left = if (view.scaleX < 0) at.width - reach.right else reach.left
+            assertThat((tipX - left) / reach.width()).isWithin(0.08f).of(0.25f)
+            assertThat((300f - at.y - reach.top) / reach.height()).isWithin(0.08f).of(0.25f)
+            cursor.move(0f, 0f)
+            cursor.show(arrow = true)
+            assertThat(view.scaleX).isEqualTo(if (style == "leaf") -1f else 1f)
+        }
     }
 }

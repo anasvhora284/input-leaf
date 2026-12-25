@@ -85,7 +85,7 @@ class AppPreferencesTest {
             assertThat(prefs.mouseSpeed.first()).isEqualTo(100)
             prefs.saveMouseSpeed(50)
             assertThat(prefs.pointerAids.first()).isEqualTo(PointerAids())
-            prefs.savePointerAids(PointerAids(slowMoves = true, stopRing = false, trail = true))
+            prefs.savePointerAids(PointerAids(slowMoves = true, stopRipple = false, trail = true))
         }
         withPreferences { prefs, _ ->
             assertThat(prefs.mouseSpeed.first()).isEqualTo(50)
