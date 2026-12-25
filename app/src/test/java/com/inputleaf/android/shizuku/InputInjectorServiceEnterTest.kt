@@ -109,8 +109,8 @@ class InputInjectorServiceEnterTest {
     fun `each new mouse reads the cursor scale, which differs per display (112)`() {
         val channel = UhidChannel.forTesting(ByteArrayOutputStream())
         var listed = false
-        // A 420 dpi phone, then a 320 dpi monitor, then a failed read.
-        val scales = ArrayDeque(listOf(1.3125, 1.0, null))
+        // A 320 dpi monitor, then a 420 dpi phone, then a failed read.
+        val scales = ArrayDeque(listOf(1.0, 1.3125, null))
         val service = InputInjectorService(
             openChannel = { channel },
             androidHasDevice = { listed = true; true },
@@ -129,9 +129,9 @@ class InputInjectorServiceEnterTest {
         }
         try {
             assertThat(service.cursorScale).isEqualTo(0.0)
+            assertThat(reopen()).isEqualTo(1.0)
             assertThat(reopen()).isEqualTo(1.3125)
-            assertThat(reopen()).isEqualTo(1.0)
-            assertThat(reopen()).isEqualTo(1.0)
+            assertThat(reopen()).isEqualTo(1.3125)
         } finally {
             MousePointerCompensation.cursorScale = 1.0
         }

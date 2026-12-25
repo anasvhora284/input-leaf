@@ -446,8 +446,18 @@ class ConnectionCoordinatorTest {
         assertThat(coordinator.updateScreenBounds(2000, 1000))
             .isEqualTo(ScreenBoundsUpdatePlan.SendDinf(2000, 1000, 520, 1000))
 
-        coordinator.setSlowMoves(false)
+        // Moves from before the server knew the new size are dropped, and leave no trace.
+        for (x in 521..560) {
+            now += 8_000_000
+            assertThat(coordinator.processEvent(InputLeapEvent.MouseMoveAbs(x, 999), plan.generation))
+                .isEqualTo(CoordinatorEventResult.Ignored)
+        }
         coordinator.processEvent(InputLeapEvent.InfoAck(), plan.generation)
+        now += 8_000_000
+        coordinator.processEvent(InputLeapEvent.MouseMoveAbs(521, 999), plan.generation)
+        assertThat(coordinator.currentMouseX).isEqualTo(520f)
+
+        coordinator.setSlowMoves(false)
         coordinator.processEvent(InputLeapEvent.MouseMoveAbs(550, 900), plan.generation)
         assertThat(coordinator.currentMouseX).isEqualTo(550f)
     }

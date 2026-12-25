@@ -19,15 +19,21 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class OverlayCursorTest {
     private val windows = mutableListOf<ImageView>()
+    /** Copies of what the window manager was told; the cursor changes the view's own params in place. */
+    private val placed = mutableMapOf<View, WindowManager.LayoutParams>()
+    private fun record(args: Array<Any?>) {
+        placed[args[0] as View] = WindowManager.LayoutParams().apply { copyFrom(args[1] as WindowManager.LayoutParams) }
+    }
     private val windowManager = Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(WindowManager::class.java),
     ) { _, method, args ->
         when (method.name) {
             "addView" -> {
                 (args[0] as View).layoutParams = args[1] as WindowManager.LayoutParams
+                record(args)
                 windows += args[0] as ImageView
             }
-            "updateViewLayout" -> (args[0] as View).layoutParams = args[1] as WindowManager.LayoutParams
+            "updateViewLayout" -> record(args)
             "removeViewImmediate" -> windows -= args[0] as ImageView
         }
         null
@@ -40,7 +46,7 @@ class OverlayCursorTest {
     private fun shown() = windows.filter { it.visibility == View.VISIBLE }
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun View.covers(x: Float, y: Float): Boolean {
-        val at = layoutParams as WindowManager.LayoutParams
+        val at = placed.getValue(this)
         return x >= at.x && x <= at.x + at.width && y >= at.y && y <= at.y + at.height
     }
 
@@ -61,7 +67,7 @@ class OverlayCursorTest {
             cursor.show(arrow = true)
             cursor.move(200f, 300f)
             val view = windows.single()
-            val at = view.layoutParams as WindowManager.LayoutParams
+            val at = placed.getValue(view)
             val (tipX, tipY) = CursorHotspot.forStyle(style).tipInWindow(at.width - 2 * view.paddingLeft)
             assertThat(at.x + view.paddingLeft + tipX).isWithin(1f).of(200f)
             assertThat(at.y + view.paddingTop + tipY).isWithin(1f).of(300f)
@@ -118,7 +124,7 @@ class OverlayCursorTest {
             cursor.move(200f, 300f)
             idle(1000)
             val view = windows.single()
-            val at = view.layoutParams as WindowManager.LayoutParams
+            val at = placed.getValue(view)
             val ripple = view.foreground as OverlayCursor.Ripple
             assertThat(ripple.progress).isEqualTo(1f)
             assertThat(view.scaleX).isEqualTo(if (arrow && style == "leaf") -1f else 1f)

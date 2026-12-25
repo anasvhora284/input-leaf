@@ -564,9 +564,9 @@ class MainViewModel @JvmOverloads constructor(
             }
         }
 
-        // Observe showCursor preference and update service
+        // Observe showCursor preference and update service, also once the overlay permission is granted
         viewModelScope.launch {
-            prefs.showCursor.collect { enabled ->
+            combine(prefs.showCursor, canDrawOverlays) { enabled, _ -> enabled }.collect { enabled ->
                 service?.setCursorOverlayEnabled(enabled)
             }
         }

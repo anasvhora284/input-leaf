@@ -177,6 +177,8 @@ class ConnectionCoordinator(nowNs: () -> Long = System::nanoTime) {
         }
     }
 
+    private val acceptsMotion get() = mouseEnabled && !infoAckPending
+
     /**
      * Server positions to real pixels. Relative moves stay as sent: only games that capture the
      * mouse get them, and those have their own sensitivity.
@@ -190,7 +192,8 @@ class ConnectionCoordinator(nowNs: () -> Long = System::nanoTime) {
                 event.copy(x = x(event.x), y = y(event.y))
             }
             is InputLeapEvent.MouseMoveAbs ->
-                if (slowMoves.enabled) {
+                // A move that handleEvent drops must not count: the pointer doesn't make it.
+                if (slowMoves.enabled && acceptsMotion) {
                     val (sx, sy) = slowMoves.move(event.x, event.y, serverWidth, serverHeight, screenWidth, screenHeight)
                     InputLeapEvent.MouseMoveAbs(sx, sy)
                 } else {
@@ -246,7 +249,7 @@ class ConnectionCoordinator(nowNs: () -> Long = System::nanoTime) {
                 )
             }
             is InputLeapEvent.MouseMoveAbs -> {
-                if (!mouseEnabled || infoAckPending) return CoordinatorEventResult.Ignored
+                if (!acceptsMotion) return CoordinatorEventResult.Ignored
                 keepAliveMissed = 0
                 val clampedX = if (screenWidth > 0) event.x.toFloat().coerceIn(0f, screenWidth.toFloat()) else event.x.toFloat()
                 val clampedY = if (screenHeight > 0) event.y.toFloat().coerceIn(0f, screenHeight.toFloat()) else event.y.toFloat()
@@ -255,7 +258,7 @@ class ConnectionCoordinator(nowNs: () -> Long = System::nanoTime) {
                 CoordinatorEventResult.MouseMotion(event, clampedX, clampedY)
             }
             is InputLeapEvent.MouseMoveRel -> {
-                if (!mouseEnabled || infoAckPending) return CoordinatorEventResult.Ignored
+                if (!acceptsMotion) return CoordinatorEventResult.Ignored
                 keepAliveMissed = 0
                 val newX = if (screenWidth > 0) (currentMouseX + event.dx).coerceIn(0f, screenWidth.toFloat()) else currentMouseX + event.dx
                 val newY = if (screenHeight > 0) (currentMouseY + event.dy).coerceIn(0f, screenHeight.toFloat()) else currentMouseY + event.dy
