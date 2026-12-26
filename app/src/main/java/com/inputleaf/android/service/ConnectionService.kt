@@ -967,7 +967,7 @@ class ConnectionService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyScreenBounds()
+        if (applyScreenBounds()) reattachPointer()
     }
 
     /** Asks the injector which display the pointer is on and tells the server that display's size. */
@@ -983,22 +983,30 @@ class ConnectionService : Service() {
             if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
             pointerDisplayId = displayId
             if (moved) applyCursorOverlay()
-            applyScreenBounds()
-            // Its own job, so a second display event can't cancel it before it runs.
-            if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
+            val resized = applyScreenBounds()
+            if (moved || resized) reattachPointer()
         }
+    }
+
+    // Its own job, so a second display event can't cancel it before it runs.
+    private fun reattachPointer() {
+        val target = injector
+        scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
     }
 
     private fun hasMonitor(): Boolean = getSystemService(DisplayManager::class.java).displays.size > 1
 
-    private fun applyScreenBounds() {
+    /** True when the resolution changed, not just the rotation: the mouse then moves by another scale. */
+    private fun applyScreenBounds(): Boolean {
         val bounds = getScreenBounds()
         val w = bounds.width()
         val h = bounds.height()
+        val resized = coordinator.screenWidth > 0 && maxOf(w, h) != maxOf(coordinator.screenWidth, coordinator.screenHeight)
         val plan = coordinator.updateScreenBounds(w, h)
         // Also while disconnected: an automatic reconnect keeps this injector.
         injector?.updateScreenSize(w, h)
         sendBounds(plan)
+        return resized
     }
 
     private fun sendBounds(plan: ScreenBoundsUpdatePlan) {

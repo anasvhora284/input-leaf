@@ -2,6 +2,7 @@ package com.inputleaf.android.shizuku
 
 import android.os.Build
 import com.google.common.truth.Truth.assertThat
+import com.inputleaf.android.shizuku.uhid.CursorScale
 import com.inputleaf.android.shizuku.uhid.HidMouse
 import com.inputleaf.android.shizuku.uhid.MousePointerCompensation
 import com.inputleaf.android.shizuku.uhid.UhidChannel
@@ -110,7 +111,7 @@ class InputInjectorServiceEnterTest {
         val channel = UhidChannel.forTesting(ByteArrayOutputStream())
         var listed = false
         // A 320 dpi monitor, then a 420 dpi phone, then a failed read.
-        val scales = ArrayDeque(listOf(1.0, 1.3125, null))
+        val scales = ArrayDeque(listOf(CursorScale(1.0), CursorScale(1.3125, 0.75), null))
         val service = InputInjectorService(
             openChannel = { channel },
             androidHasDevice = { listed = true; true },
@@ -129,11 +130,16 @@ class InputInjectorServiceEnterTest {
         }
         try {
             assertThat(service.cursorScale).isEqualTo(0.0)
+            assertThat(service.resolutionScale).isEqualTo(0.0)
             assertThat(reopen()).isEqualTo(1.0)
+            assertThat(service.resolutionScale).isEqualTo(1.0)
             assertThat(reopen()).isEqualTo(1.3125)
             assertThat(reopen()).isEqualTo(1.3125)
+            assertThat(service.resolutionScale).isEqualTo(0.75)
+            assertThat(MousePointerCompensation.resolutionScale).isEqualTo(0.75)
         } finally {
             MousePointerCompensation.cursorScale = 1.0
+            MousePointerCompensation.resolutionScale = 1.0
         }
     }
 

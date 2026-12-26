@@ -31,7 +31,7 @@ interface InputInjector {
      */
     fun pointerDisplayId(): Int = Display.DEFAULT_DISPLAY
 
-    /** Android moved the pointer to another display. Call after [updateScreenSize]; blocking. */
+    /** Android moved the pointer to another display, or its resolution changed. Call after [updateScreenSize]; blocking. */
     fun onPointerDisplayChanged() {}
     fun updatePointerSpeed(speed: Int) {}
 

@@ -35,6 +35,13 @@ internal object MousePointerCompensation {
             field = if (value.isFinite() && value > 0.0) value else 1.0
         }
 
+    /** Panel pixels to the resolution the app sees ([CursorScale.resolution]); scales the finished move. */
+    @Volatile
+    var resolutionScale: Double = 1.0
+        set(value) {
+            field = if (value.isFinite() && value > 0.0) value else 1.0
+        }
+
     /**
      * True on Android before 16, which scales a mouse by `2^(pointerSpeed/4)` and speeds it up
      * linearly from 1x at 500 px/s to 3x at 3000 px/s. Measured on Android 13 and 14 emulators
@@ -51,7 +58,7 @@ internal object MousePointerCompensation {
     private const val LEGACY_MAX_ACCELERATION = 3.0
 
     private fun legacyScale(settingsSpeed: Int): Double =
-        cursorScale * Math.pow(2.0, settingsSpeed.coerceIn(-7, 7) / 4.0)
+        cursorScale * resolutionScale * Math.pow(2.0, settingsSpeed.coerceIn(-7, 7) / 4.0)
 
     /** AOSP's VelocityControl: pixels per count at [speedPxPerS] for a pointer speed (-7..7). */
     internal fun legacyGain(speedPxPerS: Double, settingsSpeed: Int): Double {
@@ -64,7 +71,7 @@ internal object MousePointerCompensation {
                     (LEGACY_MAX_ACCELERATION - 1.0)
             else -> 1.0
         }
-        return cursorScale * scale * boost
+        return cursorScale * resolutionScale * scale * boost
     }
 
     private data class CurveSegment(
@@ -76,7 +83,7 @@ internal object MousePointerCompensation {
     /** Pixels per HID count at low speed, for a settings pointer speed (-7..7). */
     fun firstSegmentGain(settingsSpeed: Int): Double =
         if (legacyAcceleration) legacyScale(settingsSpeed)
-        else cursorScale * segmentBaseGainFromEffectiveSpeed(settingsSpeed)
+        else cursorScale * resolutionScale * segmentBaseGainFromEffectiveSpeed(settingsSpeed)
 
     /** Sensitivity scale factor for a pointer speed (-7..7). */
     internal fun commonFactorFromEffectiveSpeed(effectiveSpeed: Int): Double {
@@ -93,7 +100,7 @@ internal object MousePointerCompensation {
         if (speedMmPerS.isNaN() || speedMmPerS <= 0.0) {
             return firstSegmentGain(settingsSpeed)
         }
-        val factor = cursorScale * commonFactorFromEffectiveSpeed(settingsSpeed)
+        val factor = cursorScale * resolutionScale * commonFactorFromEffectiveSpeed(settingsSpeed)
         val segment = CURVE_SEGMENTS.firstOrNull { speedMmPerS <= it.maxSpeedMmPerS } ?: CURVE_SEGMENTS.last()
         val base = factor * segment.baseGain
         val reciprocal = factor * segment.reciprocal

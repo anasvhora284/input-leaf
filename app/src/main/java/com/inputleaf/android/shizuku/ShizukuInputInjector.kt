@@ -376,6 +376,8 @@ class ShizukuInputInjector internal constructor(
                 MousePointerCompensation.legacyAcceleration = MousePointerCompensation.usesLegacyAcceleration()
                 runCatching { svc.cursorScale }.getOrNull()?.takeIf { it > 0.0 }
                     ?.let { MousePointerCompensation.cursorScale = it }
+                runCatching { svc.resolutionScale }.getOrNull()?.takeIf { it > 0.0 }
+                    ?.let { MousePointerCompensation.resolutionScale = it }
                 hidMouse.completeAttach(
                     newDevice = newDevice,
                     warpedToEnter = daemonWarped,
@@ -576,7 +578,7 @@ class ShizukuInputInjector internal constructor(
         if (pointerDevice != PointerDevice.MOUSE || !hidMouse.usable) Display.DEFAULT_DISPLAY
         else runCatching { service?.pointerDisplayId }.getOrNull() ?: Display.DEFAULT_DISPLAY
 
-    // A new mouse starts at the new display's centre, so the position model is right again.
+    // A new mouse starts at the new display's centre and reads its scale, so the model is right again.
     override fun onPointerDisplayChanged() = reattachPointer()
 
     private fun reattachPointer() {
