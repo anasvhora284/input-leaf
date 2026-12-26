@@ -91,7 +91,8 @@ internal fun connectionFailureMessage(
 ): String = when (reason) {
     ConnectResult.FailureReason.NETWORK -> "Could not reach the server"
     ConnectResult.FailureReason.TLS_AGAINST_PLAIN_SERVER ->
-        "Server is not using TLS. Select Auto or Plain only, or enable TLS on the server."
+        // In Auto this only happens to a trusted server, which is never downgraded to plain.
+        "Server isn't using TLS. Turn it on there, or remove it from Trusted servers and use Auto."
     ConnectResult.FailureReason.CERTIFICATE_MISMATCH ->
         "The server's TLS certificate changed. Remove the trusted server only if you expect this."
     ConnectResult.FailureReason.CLIENT_CERT_REQUIRED ->

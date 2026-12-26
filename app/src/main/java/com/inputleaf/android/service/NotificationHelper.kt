@@ -26,8 +26,11 @@ object NotificationHelper {
             is ConnectionState.Connecting, is ConnectionState.Handshaking -> "Connecting…"
             is ConnectionState.Disconnected -> "Disconnected"
         }
+        // A second MainActivity would take over the service's prompts and drop them when it closes.
         val tapIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
+            context, 0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE
         )
         val disconnectIntent = PendingIntent.getService(
