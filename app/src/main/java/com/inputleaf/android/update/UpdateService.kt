@@ -222,6 +222,10 @@ object UpdateService {
         return resolveInstallSource(installer)
     }
 
+    /** Whether to contact GitHub at launch; null means ask the user first. */
+    fun checksOnStart(context: Context, choice: Boolean?): Boolean? =
+        checksOnStart(choice, readInstallerPackageName(context), context.packageName)
+
     fun getCurrentVersion(context: Context): String {
         return versionNameFrom(readPackageInfo(context))
     }
@@ -411,6 +415,17 @@ internal fun resolveInstallSource(installerPackage: String?): InstallSource {
         else ->
             InstallSource.GITHUB
     }
+}
+
+/**
+ * An APK from f-droid.org installed by hand looks the same as one from GitHub, so an unknown
+ * installer is asked about. An update installed by the app itself already came from GitHub.
+ */
+internal fun checksOnStart(choice: Boolean?, installerPackage: String?, ownPackage: String): Boolean? = when {
+    resolveInstallSource(installerPackage) == InstallSource.FDROID -> false
+    choice != null -> choice
+    installerPackage == ownPackage -> true
+    else -> null
 }
 
 internal fun versionNameFrom(packageInfo: PackageInfo?): String =

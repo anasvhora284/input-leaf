@@ -43,6 +43,12 @@ class UpdateServiceContextJvmTest {
     }
 
     @Test
+    fun checksOnStart_readsTheInstaller() {
+        assertThat(UpdateService.checksOnStart(context, null)).isNull()
+        assertThat(UpdateService.checksOnStart(context, true)).isTrue()
+    }
+
+    @Test
     fun readModernInstallerPackageName_invokesModernLookupOnApi34() {
         runCatching { readModernInstallerPackageName(context) }
     }

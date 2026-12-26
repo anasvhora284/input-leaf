@@ -34,6 +34,8 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
         private val KEY_KEEP_RECONNECTING = booleanPreferencesKey("keep_reconnecting")
         private val KEY_SHOW_CURSOR      = booleanPreferencesKey("show_cursor")
         private val KEY_UPDATE_CHANNEL   = stringPreferencesKey("update_channel")
+        private val KEY_CHECK_UPDATES_ON_START = booleanPreferencesKey("check_updates_on_start")
+        private val KEY_AUTO_SCAN        = booleanPreferencesKey("auto_scan")
         private val KEY_THEME_MODE       = stringPreferencesKey("theme_mode")
         private val KEY_ONBOARDING_DONE  = booleanPreferencesKey("onboarding_complete")
         private val KEY_MOUSE_ENABLED    = booleanPreferencesKey("mouse_enabled")
@@ -99,6 +101,14 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
     /** Null until the user picks one; callers fall back to UpdateService.defaultChannel. */
     val updateChannel: Flow<UpdateChannel?> =
         dataStore.data.map { UpdateChannel.fromStorage(it[KEY_UPDATE_CHANNEL]) }
+
+    /** Null until the user answers; [com.inputleaf.android.update.UpdateService.checksOnStart] decides then. */
+    val checkUpdatesOnStart: Flow<Boolean?> =
+        dataStore.data.map { it[KEY_CHECK_UPDATES_ON_START] }
+
+    /** Search the local networks for servers without being asked: at launch, or when the last one moved. */
+    val autoScan: Flow<Boolean> =
+        dataStore.data.map { it[KEY_AUTO_SCAN] ?: true }
 
     val themeMode: Flow<String> =
         dataStore.data.map { it[KEY_THEME_MODE] ?: "SYSTEM" }
@@ -266,6 +276,14 @@ class AppPreferences internal constructor(private val dataStore: DataStore<Prefe
 
     suspend fun saveUpdateChannel(channel: UpdateChannel) = dataStore.edit {
         it[KEY_UPDATE_CHANNEL] = channel.storageValue
+    }
+
+    suspend fun saveCheckUpdatesOnStart(enabled: Boolean) = dataStore.edit {
+        it[KEY_CHECK_UPDATES_ON_START] = enabled
+    }
+
+    suspend fun saveAutoScan(enabled: Boolean) = dataStore.edit {
+        it[KEY_AUTO_SCAN] = enabled
     }
 
     suspend fun saveShowCursor(enabled: Boolean) = dataStore.edit {

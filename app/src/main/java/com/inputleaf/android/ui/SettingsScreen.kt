@@ -116,6 +116,10 @@ fun SettingsScreen(
     onShareLogs: () -> Unit = {},
     receivePrereleases: Boolean = false,
     onReceivePrereleasesChange: (Boolean) -> Unit = {},
+    checkUpdatesOnStart: Boolean = false,
+    onCheckUpdatesOnStartChange: (Boolean) -> Unit = {},
+    autoScan: Boolean = true,
+    onAutoScanChange: (Boolean) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -386,6 +390,16 @@ fun SettingsScreen(
                                     subtitle = "Reconnect after a drop, over Wi-Fi, a tunnel or USB.",
                                     checked = keepReconnecting,
                                     onCheckedChange = onKeepReconnectingChange,
+                                    shapes = shapes,
+                                )
+                            }
+                            row { shapes ->
+                                SettingsSwitchRow(
+                                    icon = Icons.Rounded.Search,
+                                    title = "Find PCs automatically",
+                                    subtitle = "Search the network when the app opens. When off, use Scan Again in Servers.",
+                                    checked = autoScan,
+                                    onCheckedChange = onAutoScanChange,
                                     shapes = shapes,
                                 )
                             }
@@ -686,6 +700,16 @@ fun SettingsScreen(
                             }
                             // F-Droid builds are stable-only, so the choice would do nothing there.
                             if (installSource != InstallSource.FDROID) {
+                                row { shapes ->
+                                    SettingsSwitchRow(
+                                        icon = Icons.Rounded.Sync,
+                                        title = "Check when the app opens",
+                                        subtitle = "Asks GitHub for a new version. When off, use Check for updates.",
+                                        checked = checkUpdatesOnStart,
+                                        onCheckedChange = onCheckUpdatesOnStartChange,
+                                        shapes = shapes,
+                                    )
+                                }
                                 row { shapes ->
                                     SettingsSwitchRow(
                                         icon = Icons.Rounded.NewReleases,
@@ -1102,7 +1126,7 @@ private fun <T> ChoiceDialog(
 }
 
 @Composable
-private fun NoticeCard(
+internal fun NoticeCard(
     icon: ImageVector,
     title: String,
     body: String,

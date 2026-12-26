@@ -46,6 +46,17 @@ class AppPreferencesTest {
         }
     }
 
+    @Test fun `the update check is undecided and the network search on until the user chooses`() = runBlocking {
+        withPreferences { prefs, _ ->
+            assertThat(prefs.checkUpdatesOnStart.first()).isNull()
+            assertThat(prefs.autoScan.first()).isTrue()
+            prefs.saveCheckUpdatesOnStart(false)
+            prefs.saveAutoScan(false)
+            assertThat(prefs.checkUpdatesOnStart.first()).isFalse()
+            assertThat(prefs.autoScan.first()).isFalse()
+        }
+    }
+
     @Test fun `moving a server carries its trust, name and star to the new address`() = runBlocking {
         withPreferences { prefs, _ ->
             prefs.saveLastServer("10.153.185.125")

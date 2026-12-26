@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        viewModel.scan()
+        viewModel.scanOnStart()
         handleQuickConnect(intent)
 
         lifecycleScope.launch {

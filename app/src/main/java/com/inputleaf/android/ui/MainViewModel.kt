@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.inputleaf.android.inject.PointerDevice
 import com.inputleaf.android.model.ConnectionState
 import com.inputleaf.android.model.ServerInfo
+import com.inputleaf.android.network.ConnectionMethod
 import com.inputleaf.android.network.ConnectionProbe
 import com.inputleaf.android.network.ClientCertificateSummary
 import com.inputleaf.android.network.ClientCertificateValidationResult
@@ -24,6 +25,7 @@ import com.inputleaf.android.network.ConnectResult
 import com.inputleaf.android.network.ConnectionTransportPolicy
 import com.inputleaf.android.network.ReconnectWait
 import com.inputleaf.android.network.ServerScanner
+import com.inputleaf.android.network.ServerTransport
 import com.inputleaf.android.privilege.InjectorMethodResolver
 import com.inputleaf.android.privilege.PrivilegeKind
 import com.inputleaf.android.privilege.LibSuRootAccess
@@ -175,6 +177,25 @@ class MainViewModel @JvmOverloads constructor(
     val updateChannel: Flow<UpdateChannel> = prefs.updateChannel.map {
         it ?: UpdateService.defaultChannel(UpdateService.getCurrentVersion(getApplication()))
     }
+
+    /** Whether GitHub is asked for updates at launch; null until the user has answered. */
+    val checkUpdatesOnStart: Flow<Boolean?> = prefs.checkUpdatesOnStart.map {
+        UpdateService.checksOnStart(getApplication(), it)
+    }
+    val autoScan: Flow<Boolean> = prefs.autoScan
+
+    /**
+     * True while connected over plain TCP on a normal network. A tunnel encrypts by itself
+     * and a USB cable has no one else on it, so those need no warning.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val unencrypted: Flow<Boolean> = _connectionState
+        .map { (it as? ConnectionState.Idle)?.serverIp ?: (it as? ConnectionState.Active)?.serverIp }
+        .distinctUntilChanged()
+        .flatMapLatest { ip ->
+            if (ip == null || ConnectionMethod.of(ip) != ConnectionMethod.WIFI) flowOf(false)
+            else prefs.transportFor(ip).map { it == ServerTransport.PLAIN.name.lowercase() }
+        }
 
     val screenName: Flow<String> = prefs.screenName
     val autoConnect: Flow<Boolean> = prefs.autoConnect
@@ -583,7 +604,7 @@ class MainViewModel @JvmOverloads constructor(
             prefs.saveLastSeenVersionCode(currentCode)
 
             // Silent update check in background
-            checkForUpdates(manual = false)
+            if (checkUpdatesOnStart.first() == true) checkForUpdates(manual = false)
         }
     }
     fun checkShizukuStatus() = permissionProvider.checkShizukuStatus()
@@ -612,6 +633,17 @@ class MainViewModel @JvmOverloads constructor(
         viewModelScope.launch { prefs.saveUpdateChannel(channel) }
     }
 
+    fun saveCheckUpdatesOnStart(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.saveCheckUpdatesOnStart(enabled)
+            if (enabled) checkForUpdates(manual = false)
+        }
+    }
+
+    fun saveAutoScan(enabled: Boolean) {
+        viewModelScope.launch { prefs.saveAutoScan(enabled) }
+    }
+
     fun saveShowCursor(enabled: Boolean) {
         viewModelScope.launch { 
             prefs.saveShowCursor(enabled)
@@ -624,6 +656,10 @@ class MainViewModel @JvmOverloads constructor(
         val intent = Intent(getApplication(), ConnectionService::class.java)
         getApplication<Application>().bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
         serviceBound = true
+    }
+
+    fun scanOnStart() {
+        viewModelScope.launch { if (prefs.autoScan.first()) scan() }
     }
 
     fun scan() {
@@ -701,6 +737,7 @@ class MainViewModel @JvmOverloads constructor(
         if (isReachable(lastIp)) return@withContext lastIp
         val trusted = prefs.fingerprintFor(lastIp).first()?.replace(":", "")?.lowercase()
             ?: return@withContext lastIp
+        if (!prefs.autoScan.first()) return@withContext lastIp
         // The scan started at launch has usually found the server already: check what it
         // has (and finds next) as it arrives, and stop at the first certificate match.
         scan()
