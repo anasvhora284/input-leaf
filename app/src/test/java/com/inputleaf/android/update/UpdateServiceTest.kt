@@ -86,6 +86,19 @@ class UpdateServiceTest {
     }
 
     @Test
+    fun checksOnStart_asksWhenTheInstallerIsUnknown() {
+        val own = "com.inputleaf.android"
+        // A browser, a file manager or adb: GitHub and f-droid.org downloads look the same.
+        assertThat(checksOnStart(null, "com.google.android.packageinstaller", own)).isNull()
+        assertThat(checksOnStart(null, null, own)).isNull()
+        assertThat(checksOnStart(true, null, own)).isTrue()
+        assertThat(checksOnStart(false, own, own)).isFalse()
+        assertThat(checksOnStart(null, own, own)).isTrue()
+        // F-Droid updates the app itself, whatever was chosen before.
+        assertThat(checksOnStart(true, "org.fdroid.fdroid", own)).isFalse()
+    }
+
+    @Test
     fun versionNameFrom_usesPackageInfoOrFallback() {
         assertThat(versionNameFrom(PackageInfo().apply { versionName = "2.0.0" })).isEqualTo("2.0.0")
         assertThat(versionNameFrom(null)).isEqualTo(UpdateService.RELEASES.first().versionName)

@@ -178,4 +178,7 @@ interface IInputInjector {
 
     /** The display Android puts the mouse pointer on: a plugged-in monitor's id, else 0 (#112). */
     int getPointerDisplayId();
+
+    /** Pixels the app sees per panel pixel: under 1 when the screen resolution is lowered. 0 when unknown. */
+    double getResolutionScale();
 }

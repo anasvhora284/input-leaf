@@ -43,6 +43,14 @@ class UpdateServiceContextJvmTest {
     }
 
     @Test
+    fun checksOnStart_readsTheInstaller() {
+        assertThat(UpdateService.checksOnStart(context, null)).isNull()
+        assertThat(UpdateService.checksOnStart(context, true)).isTrue()
+        shadowOf(context.packageManager).setInstallSourceInfo(context.packageName, "org.fdroid.fdroid", "org.fdroid.fdroid")
+        assertThat(UpdateService.checksOnStart(context, true)).isFalse()
+    }
+
+    @Test
     fun readModernInstallerPackageName_invokesModernLookupOnApi34() {
         runCatching { readModernInstallerPackageName(context) }
     }

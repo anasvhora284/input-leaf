@@ -138,6 +138,9 @@ class ConnectionService : Service() {
     /** One at a time, so the server is left with the newest screen size. */
     private val boundsDispatcher = Dispatchers.IO.limitedParallelism(1)
 
+    /** One at a time: an overtaken reattach would put the pointer back where it was. */
+    private val reattachDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = onDisplayEvent(displayId)
         override fun onDisplayRemoved(displayId: Int) = onDisplayEvent(displayId)
@@ -967,7 +970,7 @@ class ConnectionService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyScreenBounds()
+        if (applyScreenBounds()) reattachPointer()
     }
 
     /** Asks the injector which display the pointer is on and tells the server that display's size. */
@@ -983,22 +986,30 @@ class ConnectionService : Service() {
             if (moved) Log.i(TAG, "Pointer display $pointerDisplayId -> $displayId")
             pointerDisplayId = displayId
             if (moved) applyCursorOverlay()
-            applyScreenBounds()
-            // Its own job, so a second display event can't cancel it before it runs.
-            if (moved) scope.launch(Dispatchers.IO) { target?.onPointerDisplayChanged() }
+            val resized = applyScreenBounds()
+            if (moved || resized) reattachPointer()
         }
+    }
+
+    // Its own job, so a second display event can't cancel it before it runs.
+    private fun reattachPointer() {
+        val target = injector
+        scope.launch(reattachDispatcher) { target?.onPointerDisplayChanged() }
     }
 
     private fun hasMonitor(): Boolean = getSystemService(DisplayManager::class.java).displays.size > 1
 
-    private fun applyScreenBounds() {
+    /** True when the resolution changed, not just the rotation: the mouse then moves by another scale. */
+    private fun applyScreenBounds(): Boolean {
         val bounds = getScreenBounds()
         val w = bounds.width()
         val h = bounds.height()
+        val resized = coordinator.screenWidth > 0 && setOf(w, h) != setOf(coordinator.screenWidth, coordinator.screenHeight)
         val plan = coordinator.updateScreenBounds(w, h)
         // Also while disconnected: an automatic reconnect keeps this injector.
         injector?.updateScreenSize(w, h)
         sendBounds(plan)
+        return resized
     }
 
     private fun sendBounds(plan: ScreenBoundsUpdatePlan) {

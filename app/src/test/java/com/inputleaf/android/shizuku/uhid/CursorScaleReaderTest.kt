@@ -36,8 +36,36 @@ class CursorScaleReaderTest {
 
     @Test
     fun `read parses the command's output, and a command that can't run gives null`() {
-        assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", dump))).isEqualTo(1.75)
+        assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", dump))).isEqualTo(CursorScale(1.75))
         assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("/nonexistent/dumpsys"))).isNull()
+    }
+
+    // From `dumpsys input` on an Android 14 emulator after `wm size 810x1800`.
+    private fun viewport(displayId: Int, logical: String, physical: String) =
+        "Viewport INTERNAL: displayId=$displayId, uniqueId=local:46, port=0, orientation=0, " +
+            "logicalFrame=[$logical], physicalFrame=[$physical], deviceSize=[1080, 2400], isActive=[1]\n"
+
+    @Test
+    fun `a lowered resolution scales by app pixels per panel pixel, in any rotation`() {
+        fun scale(dump: String) = CursorScaleReader.parseResolutionScale(dump)
+        assertThat(scale(viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400"))).isEqualTo(0.75)
+        assertThat(scale(viewport(0, "0, 0, 1800, 810", "0, 0, 1080, 2400"))).isEqualTo(0.75)
+        assertThat(scale(viewport(0, "0, 0, 1080, 2400", "0, 0, 1080, 2400"))).isEqualTo(1.0)
+        assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400") + dump)))
+            .isEqualTo(CursorScale(1.75, 0.75))
+    }
+
+    @Test
+    fun `the resolution is read for the pointer's display, and an unreadable one changes nothing`() {
+        fun scale(dump: String) = CursorScaleReader.parseResolutionScale(dump)
+        val phone = viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400")
+        val monitor = viewport(2, "0, 0, 1920, 1080", "0, 0, 1920, 1080")
+        assertThat(scale("PrimaryDisplayId: 2\n$phone$monitor")).isEqualTo(1.0)
+        assertThat(scale("PrimaryDisplayId: 0\n$monitor$phone")).isEqualTo(0.75)
+        assertThat(scale("")).isEqualTo(1.0)
+        assertThat(scale(viewport(0, "0, 0, 0, 0", "0, 0, 1080, 2400"))).isEqualTo(1.0)
+        assertThat(scale(viewport(0, "0, 0, 810, 1800", "0, 0, 0, 0"))).isEqualTo(1.0)
+        assertThat(scale(viewport(0, "0, 0, 810, 1800", "0, 0, ?, ?"))).isEqualTo(1.0)
     }
 
     @Test

@@ -12,7 +12,7 @@ class ConnectionFailureMessageTest {
             connectionFailureMessage(
                 ConnectResult.FailureReason.TLS_AGAINST_PLAIN_SERVER
             )
-        ).contains("Select Auto or Plain only")
+        ).contains("remove it from Trusted servers and use Auto")
     }
 
     @Test fun `each connection failure has a user-facing message`() {

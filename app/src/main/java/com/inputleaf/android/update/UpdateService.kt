@@ -70,15 +70,18 @@ object UpdateService {
     internal val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.5.0",
-            versionCode = 27,
+            versionCode = 28,
             highlights = listOf(
                 "Some settings moved: Mouse speed, Scroll speed, Show cursor and Cursor style used to be directly in Settings → Input. They are now in Settings → Input → Pointer options. Your choices are kept.",
-                "External monitors, with Shizuku or root: when Android moves the pointer to a monitor you plug in, the Mouse pointer uses the monitor's full size. This is new, so please report how it works for you.",
+                "External monitors, with Shizuku or root: when Android moves the pointer to a monitor you plug in, the Mouse pointer uses the monitor's full size.",
                 "Mouse speed: a new slider in Settings → Input → Pointer options sets how fast the pointer moves on this device only.",
                 "Scroll speed is a slider now too, and both have a reset button.",
                 "E-ink and slow screens: three new switches in Pointer options slow the pointer down for small targets, show a ripple where it stops, and leave a trail while it moves.",
                 "Input Leaf now tells you when Android's own accessibility setting is clicking for you whenever the pointer rests.",
                 "Shizuku and root: scrolling and right-click work in Stylus mode.",
+                "Shizuku and root: the Mouse pointer lands where it should when the screen resolution is set lower in Android's settings.",
+                "Home shows when a connection isn't encrypted.",
+                "You choose whether Input Leaf checks GitHub for updates and searches your network when it opens, in Settings → Updates and Settings → Connection.",
                 "Turning the phone while disconnected no longer leaves the pointer using the old orientation after it reconnects.",
             ),
         ),
@@ -221,6 +224,10 @@ object UpdateService {
         val installer = readInstallerPackageName(context)
         return resolveInstallSource(installer)
     }
+
+    /** Whether to contact GitHub at launch; null means ask the user first. */
+    fun checksOnStart(context: Context, choice: Boolean?): Boolean? =
+        checksOnStart(choice, readInstallerPackageName(context), context.packageName)
 
     fun getCurrentVersion(context: Context): String {
         return versionNameFrom(readPackageInfo(context))
@@ -411,6 +418,17 @@ internal fun resolveInstallSource(installerPackage: String?): InstallSource {
         else ->
             InstallSource.GITHUB
     }
+}
+
+/**
+ * An APK from f-droid.org installed by hand looks the same as one from GitHub, so an unknown
+ * installer is asked about. An update installed by the app itself already came from GitHub.
+ */
+internal fun checksOnStart(choice: Boolean?, installerPackage: String?, ownPackage: String): Boolean? = when {
+    resolveInstallSource(installerPackage) == InstallSource.FDROID -> false
+    choice != null -> choice
+    installerPackage == ownPackage -> true
+    else -> null
 }
 
 internal fun versionNameFrom(packageInfo: PackageInfo?): String =

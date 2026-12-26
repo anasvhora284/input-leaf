@@ -49,6 +49,9 @@ fun MainScreen(
     onToggleMouse: (Boolean) -> Unit,
     onToggleKeyboard: (Boolean) -> Unit,
     pendingConnectIp: String? = null,
+    unencrypted: Boolean = false,
+    askAboutUpdates: Boolean = false,
+    onAnswerAboutUpdates: (Boolean) -> Unit = {},
 ) {
     var showEditNameDialog by remember { mutableStateOf(false) }
     var tempName by remember(screenName) { mutableStateOf(screenName) }
@@ -118,8 +121,28 @@ fun MainScreen(
                 ConnectionStatusCard(
                     state = connectionState,
                     screenName = screenName,
-                    onDisconnect = onDisconnect
+                    onDisconnect = onDisconnect,
+                    unencrypted = unencrypted,
                 )
+            }
+
+            if (askAboutUpdates) {
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        NoticeCard(
+                            icon = Icons.Rounded.SystemUpdate,
+                            title = "Check for updates when the app opens?",
+                            body = "Input Leaf would ask GitHub for a new version. You can change this in Settings → Updates.",
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            action = {
+                                Row {
+                                    TextButton(onClick = { onAnswerAboutUpdates(true) }) { Text("Yes, check") }
+                                    TextButton(onClick = { onAnswerAboutUpdates(false) }) { Text("No thanks") }
+                                }
+                            },
+                        )
+                    }
+                }
             }
 
             // Mouse & Keyboard toggle cards
@@ -337,7 +360,8 @@ fun MainScreen(
 private fun ConnectionStatusCard(
     state: ConnectionState,
     screenName: String,
-    onDisconnect: () -> Unit
+    onDisconnect: () -> Unit,
+    unencrypted: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val (statusLabel, statusIcon, roles, serverInfo) = when (state) {
@@ -420,6 +444,19 @@ private fun ConnectionStatusCard(
                 ) {
                     Text("Disconnect")
                 }
+            }
+        }
+        if (isConnected && unencrypted) {
+            Row(
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(
+                    text = "Not encrypted: others on this network could read what you type. Turn on TLS in your PC's server to protect it.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

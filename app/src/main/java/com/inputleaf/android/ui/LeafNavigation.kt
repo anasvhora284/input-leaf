@@ -102,6 +102,10 @@ fun LeafNavigation(viewModel: MainViewModel) {
     val updateInstallStatus by viewModel.updateInstallStatus.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val updateChannel by viewModel.updateChannel.collectAsState(initial = UpdateChannel.STABLE)
+    // True until loaded, so the question doesn't flash up for someone who already answered.
+    val checkUpdatesOnStart by viewModel.checkUpdatesOnStart.collectAsState(initial = true)
+    val autoScan by viewModel.autoScan.collectAsState(initial = true)
+    val unencrypted by viewModel.unencrypted.collectAsState(initial = false)
     val whatsNewChangelog by viewModel.whatsNewChangelog.collectAsStateWithLifecycle()
 
     var pendingClientCertificateUri by remember { mutableStateOf<Uri?>(null) }
@@ -310,6 +314,9 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     onToggleMouse = { viewModel.toggleMouseEnabled(it) },
                     onToggleKeyboard = { viewModel.toggleKeyboardEnabled(it) },
                     pendingConnectIp = pendingConnectIp,
+                    unencrypted = unencrypted,
+                    askAboutUpdates = checkUpdatesOnStart == null,
+                    onAnswerAboutUpdates = { viewModel.saveCheckUpdatesOnStart(it) },
                 )
                 LeafRoute.Servers.key -> ServerListScreen(
                     connectionState = connectionState,
@@ -410,6 +417,10 @@ fun LeafNavigation(viewModel: MainViewModel) {
                     onReceivePrereleasesChange = { on ->
                         viewModel.saveUpdateChannel(if (on) UpdateChannel.PRERELEASE else UpdateChannel.STABLE)
                     },
+                    checkUpdatesOnStart = checkUpdatesOnStart == true,
+                    onCheckUpdatesOnStartChange = { viewModel.saveCheckUpdatesOnStart(it) },
+                    autoScan = autoScan,
+                    onAutoScanChange = { viewModel.saveAutoScan(it) },
                     onBack = { screen = LeafRoute.Home.key },
                 )
             }

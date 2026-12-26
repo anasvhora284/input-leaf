@@ -8,6 +8,7 @@ import com.inputleaf.android.shizuku.uhid.HidKeyboard
 import com.inputleaf.android.shizuku.uhid.HidMouse
 import com.inputleaf.android.shizuku.uhid.HidMouseEnterWarp
 import com.inputleaf.android.shizuku.uhid.HidPen
+import com.inputleaf.android.shizuku.uhid.CursorScale
 import com.inputleaf.android.shizuku.uhid.CursorScaleReader
 import com.inputleaf.android.shizuku.uhid.MousePointerCompensation
 import com.inputleaf.android.shizuku.uhid.UhidChannel
@@ -51,7 +52,7 @@ class InputInjectorService : IInputInjector.Stub {
     internal constructor(
         ownsProcess: Boolean = false,
         androidHasDevice: ((String) -> Boolean?)? = { null },
-        readCursorScale: (String) -> Double? = { null },
+        readCursorScale: (String) -> CursorScale? = { null },
         openChannel: () -> UhidChannel?,
     ) {
         this.openChannel = openChannel
@@ -273,10 +274,10 @@ class InputInjectorService : IInputInjector.Stub {
     /** Guarded by [mouseLock]. True only while an [openVirtualMouse] that created the device warped. */
     private var lastOpenWarpApplied = false
 
-    private val readCursorScale: (String) -> Double?
+    private val readCursorScale: (String) -> CursorScale?
 
-    /** Android's XScale for our mouse (#88); null until known. */
-    @Volatile private var cursorScale: Double? = null
+    /** How Android scales our mouse (#88); null until known. */
+    @Volatile private var cursorScale: CursorScale? = null
 
     override fun openVirtualKeyboard(): Boolean = synchronized(keyboardLock) {
         if (keyboard != null) return true
@@ -348,8 +349,9 @@ class InputInjectorService : IInputInjector.Stub {
             // monitor's differs from the phone's (#112). A failed read keeps the last one.
             readCursorScale(MOUSE_DEVICE_NAME)?.let {
                 cursorScale = it
-                MousePointerCompensation.cursorScale = it
-                android.util.Log.i("InputInjectorService", "HID mouse cursor scale $it")
+                MousePointerCompensation.cursorScale = it.counts
+                MousePointerCompensation.resolutionScale = it.resolution
+                android.util.Log.i("InputInjectorService", "HID mouse cursor scale ${it.counts}, resolution scale ${it.resolution}")
             }
             // Holds mouseLock through the warp's pause, so no other report lands mid-warp.
             val warp = mouseEnterWarp.applyIfPending(hidMouse)
@@ -438,7 +440,9 @@ class InputInjectorService : IInputInjector.Stub {
         synchronized(mouseLock) { mouseEnterWarp.onLeave() }
     }
 
-    override fun getCursorScale(): Double = cursorScale ?: 0.0
+    override fun getCursorScale(): Double = cursorScale?.counts ?: 0.0
+
+    override fun getResolutionScale(): Double = cursorScale?.resolution ?: 0.0
 
     override fun getPointerDisplayId(): Int =
         com.inputleaf.android.shizuku.uhid.PointerDisplayReader.read() ?: android.view.Display.DEFAULT_DISPLAY

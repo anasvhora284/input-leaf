@@ -17,6 +17,7 @@ class LegacyAccelerationTest {
     @After
     fun reset() {
         MousePointerCompensation.cursorScale = 1.0
+        MousePointerCompensation.resolutionScale = 1.0
         MousePointerCompensation.legacyAcceleration = false
     }
 
@@ -39,6 +40,30 @@ class LegacyAccelerationTest {
         MousePointerCompensation.cursorScale = 1.75
         assertThat(MousePointerCompensation.firstSegmentGain(0)).isWithin(1e-9).of(1.75)
         assertThat(MousePointerCompensation.legacyGain(0.0, 0)).isWithin(1e-9).of(1.75)
+    }
+
+    @Test
+    fun `a lowered resolution shrinks the move but not the speed Android accelerates by`() {
+        fun burst(): Double {
+            val model = PointerVelocityModel()
+            var moved = 0.0
+            for (i in 0 until 16) {
+                moved += model.predict(i * 10_000_000L, 50.0, 0.0, 0).first
+                model.record(i * 10_000_000L, 50, 0)
+            }
+            return moved
+        }
+        for (legacy in listOf(true, false)) {
+            MousePointerCompensation.legacyAcceleration = legacy
+            MousePointerCompensation.resolutionScale = 1.0
+            val slow = MousePointerCompensation.firstSegmentGain(0)
+            val full = burst()
+            MousePointerCompensation.resolutionScale = 0.75
+            assertThat(burst()).isWithin(1e-6).of(full * 0.75)
+            assertThat(MousePointerCompensation.firstSegmentGain(0)).isWithin(1e-9).of(slow * 0.75)
+        }
+        MousePointerCompensation.resolutionScale = Double.NaN
+        assertThat(MousePointerCompensation.resolutionScale).isEqualTo(1.0)
     }
 
     @Test
