@@ -1,0 +1,6 @@
+• Shizuku and root: the Mouse pointer works on external monitors
+• New Pointer options: mouse speed, slower moves for small targets, a ripple where the pointer stops, a trail
+• Stylus: scrolling and right-click work
+• The Mouse pointer lands where it should at a lowered screen resolution
+• Home shows when a connection isn't encrypted
+• The network search when the app opens can be turned off

@@ -70,15 +70,18 @@ object UpdateService {
     internal val RELEASES = listOf(
         VersionChangelog(
             versionName = "1.5.0",
-            versionCode = 27,
+            versionCode = 28,
             highlights = listOf(
                 "Some settings moved: Mouse speed, Scroll speed, Show cursor and Cursor style used to be directly in Settings → Input. They are now in Settings → Input → Pointer options. Your choices are kept.",
-                "External monitors, with Shizuku or root: when Android moves the pointer to a monitor you plug in, the Mouse pointer uses the monitor's full size. This is new, so please report how it works for you.",
+                "External monitors, with Shizuku or root: when Android moves the pointer to a monitor you plug in, the Mouse pointer uses the monitor's full size.",
                 "Mouse speed: a new slider in Settings → Input → Pointer options sets how fast the pointer moves on this device only.",
                 "Scroll speed is a slider now too, and both have a reset button.",
                 "E-ink and slow screens: three new switches in Pointer options slow the pointer down for small targets, show a ripple where it stops, and leave a trail while it moves.",
                 "Input Leaf now tells you when Android's own accessibility setting is clicking for you whenever the pointer rests.",
                 "Shizuku and root: scrolling and right-click work in Stylus mode.",
+                "Shizuku and root: the Mouse pointer lands where it should when the screen resolution is set lower in Android's settings.",
+                "Home shows when a connection isn't encrypted.",
+                "You choose whether Input Leaf checks GitHub for updates and searches your network when it opens, in Settings → Updates and Settings → Connection.",
                 "Turning the phone while disconnected no longer leaves the pointer using the old orientation after it reconnects.",
             ),
         ),
