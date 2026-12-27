@@ -52,7 +52,7 @@ class CursorScaleReaderTest {
         assertThat(scale(viewport(0, "0, 0, 1800, 810", "0, 0, 1080, 2400"))).isEqualTo(0.75)
         assertThat(scale(viewport(0, "0, 0, 1080, 2400", "0, 0, 1080, 2400"))).isEqualTo(1.0)
         assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400") + dump)))
-            .isEqualTo(CursorScale(1.75, 0.75))
+            .isEqualTo(CursorScale(1.75, 0.75, longSide = 1800))
     }
 
     @Test
