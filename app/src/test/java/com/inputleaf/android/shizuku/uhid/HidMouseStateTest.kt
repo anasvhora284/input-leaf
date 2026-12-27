@@ -298,4 +298,19 @@ class HidMouseStateTest {
         assertThat(state.cookedX - before).isWithin(0.001).of(plan.hidX * 2.0416)
         assertThat(plan.cookedXAfter - before).isGreaterThan(plan.hidX * 2.0416 + 1)
     }
+
+    @Test
+    fun `a move during a reopen stays the target, and the model starts at the reopened position`() {
+        val state = HidMouseState(1079, 2279)
+        state.onEnter(2, 1140)
+        state.updatePointerTarget(538, 1367)
+
+        assertThat(state.reenterAtTarget()).isEqualTo(Pair(538, 1367))
+        state.beginAttach()
+        state.queueTargetWhileAttaching(600, 1400)
+        state.completeAttach(newDevice = true, warpedToEnter = true)
+
+        assertThat(state.cookedPosition()).isEqualTo(Pair(538.0, 1367.0))
+        assertThat(state.peekPendingSnap()).isEqualTo(Pair(600, 1400))
+    }
 }

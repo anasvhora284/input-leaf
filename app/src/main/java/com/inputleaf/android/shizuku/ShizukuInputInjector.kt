@@ -587,10 +587,8 @@ class ShizukuInputInjector internal constructor(
             currentNativePointerState == NativePointerState.FALLBACK
         if (!live) return
         Log.i(TAG, "Reattaching pointer: $attachedDevice -> ${activeDevice()}")
-        val x = hidMouse.protocolX
-        val y = hidMouse.protocolY
         // The new mouse is put here, not at the last real Enter: our model must start here too.
-        hidMouse.onEnter(x, y)
+        val (x, y) = hidMouse.reenterAtTarget()
         remote("Failed to swap pointer device", Unit) { svc ->
             svc.onHidMouseEnter(x, y, pointerMaxX(), pointerMaxY(), pointerSpeed)
             runCatching { svc.closeVirtualMouse() }

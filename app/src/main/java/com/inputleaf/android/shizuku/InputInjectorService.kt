@@ -87,6 +87,7 @@ class InputInjectorService : IInputInjector.Stub {
         private const val MOUSE_DEVICE_NAME = "Input Leaf Mouse HID"
         private const val ANDROID_DEVICE_TIMEOUT_MS = 1_000L
         private const val ANDROID_DEVICE_POLL_MS = 10L
+        private const val RESOLUTION_TIMEOUT_MS = 2_000L
         private const val VENDOR_ID = 0x1209
         private const val PRODUCT_KEYBOARD = 0x0001
         private const val PRODUCT_MOUSE = 0x0002
@@ -373,6 +374,8 @@ class InputInjectorService : IInputInjector.Stub {
         } catch (e: Exception) {
             android.util.Log.w("InputInjectorService", "HID mouse create failed", e)
             lastOpenWarpApplied = false
+            uhidMouseChannel = null
+            mouse = null
             runCatching { channel.close() }
             false
         }
@@ -406,7 +409,7 @@ class InputInjectorService : IInputInjector.Stub {
      */
     private fun readCursorScaleFor(enter: HidMouseEnterWarp.Pending?): CursorScale? {
         val longSide = enter?.let { maxOf(it.maxX, it.maxY) + 1 } ?: return readCursorScale(MOUSE_DEVICE_NAME)
-        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(ANDROID_DEVICE_TIMEOUT_MS)
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(RESOLUTION_TIMEOUT_MS)
         var scale = readCursorScale(MOUSE_DEVICE_NAME)
         while (longSide != lastLongSide && scale != null && scale.longSide != 0 && scale.longSide != longSide &&
             System.nanoTime() < deadline
