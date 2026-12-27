@@ -87,6 +87,7 @@ class InputInjectorService : IInputInjector.Stub {
         private const val MOUSE_DEVICE_NAME = "Input Leaf Mouse HID"
         private const val ANDROID_DEVICE_TIMEOUT_MS = 1_000L
         private const val ANDROID_DEVICE_POLL_MS = 10L
+        private const val RESOLUTION_TIMEOUT_MS = 2_000L
         private const val VENDOR_ID = 0x1209
         private const val PRODUCT_KEYBOARD = 0x0001
         private const val PRODUCT_MOUSE = 0x0002
@@ -329,6 +330,8 @@ class InputInjectorService : IInputInjector.Stub {
             android.util.Log.i("InputInjectorService", "HID mouse already open (idempotent)")
             return true
         }
+        // Android lists a closed mouse a little longer, and the new one has the same name.
+        awaitAndroidDevice(MOUSE_DEVICE_NAME, listed = false)
         val channel = openChannel() ?: return false
         return try {
             val startedAt = android.os.SystemClock.uptimeMillis()
@@ -347,7 +350,7 @@ class InputInjectorService : IInputInjector.Stub {
             awaitAndroidDevice(MOUSE_DEVICE_NAME)
             // Read for every new mouse: Android 16 scales by the pointer display's density, so a
             // monitor's differs from the phone's (#112). A failed read keeps the last one.
-            readCursorScale(MOUSE_DEVICE_NAME)?.let {
+            readCursorScaleFor(pending)?.let {
                 cursorScale = it
                 MousePointerCompensation.cursorScale = it.counts
                 MousePointerCompensation.resolutionScale = it.resolution
@@ -371,6 +374,8 @@ class InputInjectorService : IInputInjector.Stub {
         } catch (e: Exception) {
             android.util.Log.w("InputInjectorService", "HID mouse create failed", e)
             lastOpenWarpApplied = false
+            uhidMouseChannel = null
+            mouse = null
             runCatching { channel.close() }
             false
         }
@@ -379,19 +384,41 @@ class InputInjectorService : IInputInjector.Stub {
     /**
      * The kernel reports the new device ready before InputReader has opened it, and a warp
      * sent in that gap is dropped: the pointer then appears at the screen centre (#88).
-     * Wait, bounded, until Android lists the device.
+     * Wait, bounded, until Android lists the device, or no longer does.
      */
-    private fun awaitAndroidDevice(name: String) {
+    private fun awaitAndroidDevice(name: String, listed: Boolean = true) {
         val startedAt = System.nanoTime()
         fun elapsedMs() = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
-        while (androidHasDevice(name) == false && elapsedMs() < ANDROID_DEVICE_TIMEOUT_MS) {
+        while (androidHasDevice(name) == !listed && elapsedMs() < ANDROID_DEVICE_TIMEOUT_MS) {
             Thread.sleep(ANDROID_DEVICE_POLL_MS)
         }
         android.util.Log.i(
             "InputInjectorService",
-            "$name listed by Android after ${elapsedMs()}ms " +
+            "$name ${if (listed) "listed" else "gone"} after ${elapsedMs()}ms " +
                 "(registered=${androidHasDevice(name)})",
         )
+    }
+
+    /** Longest side of the screen the last mouse was opened for. */
+    private var lastLongSide = 0
+
+    /**
+     * After a resolution change apps hear the new size before Android's input side uses it, and
+     * a scale read in between is the old one. Wait, bounded, until both agree. Only when the
+     * size is new, so a display where they never agree doesn't slow down every Enter.
+     */
+    private fun readCursorScaleFor(enter: HidMouseEnterWarp.Pending?): CursorScale? {
+        val longSide = enter?.let { maxOf(it.maxX, it.maxY) + 1 } ?: return readCursorScale(MOUSE_DEVICE_NAME)
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(RESOLUTION_TIMEOUT_MS)
+        var scale = readCursorScale(MOUSE_DEVICE_NAME)
+        while (longSide != lastLongSide && scale != null && scale.longSide != 0 && scale.longSide != longSide &&
+            System.nanoTime() < deadline
+        ) {
+            Thread.sleep(ANDROID_DEVICE_POLL_MS)
+            scale = readCursorScale(MOUSE_DEVICE_NAME)
+        }
+        lastLongSide = longSide
+        return scale
     }
 
     override fun closeVirtualMouse() {

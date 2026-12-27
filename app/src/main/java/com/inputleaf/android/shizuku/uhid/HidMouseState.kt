@@ -187,6 +187,17 @@ internal class HidMouseState(
         }
     }
 
+    /**
+     * An Enter where the pointer already is, for a reopened mouse. Read and stored in one step,
+     * so a move arriving meanwhile isn't overwritten by an older position.
+     */
+    fun reenterAtTarget(): Pair<Int, Int> {
+        synchronized(lock) {
+            onEnter(protocolX, protocolY)
+            return Pair(protocolX, protocolY)
+        }
+    }
+
     fun updatePointerTarget(x: Int, y: Int) {
         val tx = clampX(x)
         val ty = clampY(y)

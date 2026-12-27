@@ -107,6 +107,29 @@ class InputInjectorServiceEnterTest {
     }
 
     @Test
+    fun `a reopened mouse waits until Android has dropped the one before it`() {
+        val channel = UhidChannel.forTesting(ByteArrayOutputStream())
+        var open = false
+        var checksUntilGone = 0
+        val service = InputInjectorService(
+            openChannel = {
+                assertThat(checksUntilGone).isEqualTo(0)
+                open = true
+                channel
+            },
+            // Both mice have the same name, and Android lists the closed one a little longer.
+            androidHasDevice = { open || (checksUntilGone > 0 && checksUntilGone-- > 0) },
+        )
+        assertThat(service.openVirtualMouse()).isTrue()
+        service.closeVirtualMouse()
+        open = false
+        checksUntilGone = 3
+
+        assertThat(service.openVirtualMouse()).isTrue()
+        assertThat(open).isTrue()
+    }
+
+    @Test
     fun `each new mouse reads the cursor scale, which differs per display (112)`() {
         val channel = UhidChannel.forTesting(ByteArrayOutputStream())
         var listed = false
@@ -114,7 +137,7 @@ class InputInjectorServiceEnterTest {
         val scales = ArrayDeque(listOf(CursorScale(1.0), CursorScale(1.3125, 0.75), null))
         val service = InputInjectorService(
             openChannel = { channel },
-            androidHasDevice = { listed = true; true },
+            androidHasDevice = { listed.also { listed = true } },
             readCursorScale = { name ->
                 assertThat(name).isEqualTo("Input Leaf Mouse HID")
                 assertThat(listed).isTrue()
@@ -141,6 +164,42 @@ class InputInjectorServiceEnterTest {
             MousePointerCompensation.cursorScale = 1.0
             MousePointerCompensation.resolutionScale = 1.0
         }
+    }
+
+    @Test
+    fun `the scale waits until Android's input side has the new resolution`() {
+        val channel = UhidChannel.forTesting(ByteArrayOutputStream())
+        val old = CursorScale(1.0, 1.0, longSide = 2400)
+        val scales = ArrayDeque(listOf(old, CursorScale(1.0, 0.75, longSide = -1), CursorScale(1.0, 0.75, longSide = 1800), old, old))
+        val service = InputInjectorService(openChannel = { channel }, readCursorScale = { scales.removeFirst() })
+        fun open(maxY: Int): Double {
+            service.closeVirtualMouse()
+            service.onHidMouseEnter(0, 100, 809, maxY, 0)
+            assertThat(service.openVirtualMouse()).isTrue()
+            return service.resolutionScale
+        }
+        try {
+            assertThat(open(1799)).isEqualTo(0.75)
+            // The size isn't new any more: one read, even if the two disagree.
+            assertThat(open(1799)).isEqualTo(1.0)
+            assertThat(scales).hasSize(1)
+        } finally {
+            MousePointerCompensation.cursorScale = 1.0
+            MousePointerCompensation.resolutionScale = 1.0
+        }
+    }
+
+    @Test
+    fun `a mouse that failed to open isn't taken as open the next time`() {
+        var opened = 0
+        val service = InputInjectorService(
+            openChannel = { opened++; UhidChannel.forTesting(ByteArrayOutputStream()) },
+            readCursorScale = { if (opened == 1) throw InterruptedException() else null },
+        )
+
+        assertThat(service.openVirtualMouse()).isFalse()
+        assertThat(service.openVirtualMouse()).isTrue()
+        assertThat(opened).isEqualTo(2)
     }
 
     @Test

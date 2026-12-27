@@ -1,0 +1,1 @@
+• Shizuku and root: the Mouse pointer stays in the right place when the screen resolution changes while connected

@@ -52,7 +52,24 @@ class CursorScaleReaderTest {
         assertThat(scale(viewport(0, "0, 0, 1800, 810", "0, 0, 1080, 2400"))).isEqualTo(0.75)
         assertThat(scale(viewport(0, "0, 0, 1080, 2400", "0, 0, 1080, 2400"))).isEqualTo(1.0)
         assertThat(CursorScaleReader.read("Input Leaf Mouse HID", listOf("echo", viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400") + dump)))
-            .isEqualTo(CursorScale(1.75, 0.75))
+            .isEqualTo(CursorScale(1.75, 0.75, longSide = 1800))
+    }
+
+    @Test
+    fun `the resolution counts as in use only once the pointer and the dispatcher have it too`() {
+        fun longSide(copies: String) = CursorScaleReader.read(
+            "Input Leaf Mouse HID",
+            listOf("echo", viewport(0, "0, 0, 810, 1800", "0, 0, 1080, 2400") + dump + copies),
+        )?.longSide
+        assertThat(longSide("\n  Display: 0\n    logicalSize=1080x2400\n")).isEqualTo(-1)
+        assertThat(longSide("\n  Display: 0\n    logicalSize=1800x810\n")).isEqualTo(1800)
+        val pointer = "\n      DisplayViewport[id=0]\n        Width=%s\n"
+        val current = "  Display: 0\n    logicalSize=810x1800\n"
+        assertThat(longSide(pointer.format("1080, Height=2400") + current)).isEqualTo(-1)
+        assertThat(longSide(pointer.format("810, Height=1800") + current)).isEqualTo(1800)
+        // The state at the last ANR is printed again further down.
+        assertThat(longSide("\n  Display: 0\n    logicalSize=810x1800\n  Display: 0\n    logicalSize=1080x2400\n")).isEqualTo(1800)
+        assertThat(longSide("\n  Display: 2\n    logicalSize=1920x1080\n")).isEqualTo(1800)
     }
 
     @Test

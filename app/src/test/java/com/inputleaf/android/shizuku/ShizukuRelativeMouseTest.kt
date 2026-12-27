@@ -81,6 +81,25 @@ class ShizukuRelativeMouseTest {
     }
 
     @Test
+    fun `a mouse reopened where the pointer already is does not move it again`() {
+        val injector = runBlocking {
+            ShizukuInputInjector(1440, 3040, Host(service)).also { assertThat(it.connect()).isTrue() }
+        }
+        injector.onHidMouseEnter(2, 1520)
+        injector.setHidMouseAttached(true)
+        injector.tryHidMouse(InputLeapEvent.MouseMoveAbs(718, 1823))
+        `when`(service.consumeEnterWarpApplied()).thenReturn(true)
+        org.mockito.Mockito.clearInvocations(service)
+
+        injector.updateScreenSize(1080, 2280)
+        injector.onPointerDisplayChanged()
+
+        // The injector put the new mouse there itself, so nothing is left to send.
+        verify(service).onHidMouseEnter(538, 1367, 1079, 2279, 0)
+        verify(service, never()).moveHidMouse(anyInt(), anyInt(), anyInt())
+    }
+
+    @Test
     fun `Stylus mode scrolls at the pen and ignores a tilt wheel's own button`() {
         `when`(service.openVirtualPen()).thenReturn(true)
         val injector = runBlocking {
