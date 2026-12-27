@@ -69,6 +69,15 @@ object UpdateService {
 
     internal val RELEASES = listOf(
         VersionChangelog(
+            versionName = "1.5.1",
+            versionCode = 29,
+            highlights = listOf(
+                "Shizuku and root: the Mouse pointer stays in the right place when the screen resolution changes while you're connected.",
+                "Coming from 1.4.9 or older? Some settings moved: Mouse speed, Scroll speed, Show cursor and Cursor style are now in Settings → Input → Pointer options. Your choices are kept.",
+                "Also new since 1.4.9: external monitors, a mouse speed slider, pointer options for e-ink and slow screens, and scrolling and right-click in Stylus mode.",
+            ),
+        ),
+        VersionChangelog(
             versionName = "1.5.0",
             versionCode = 28,
             highlights = listOf(

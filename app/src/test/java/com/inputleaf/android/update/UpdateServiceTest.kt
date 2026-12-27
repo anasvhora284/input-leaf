@@ -440,7 +440,7 @@ class UpdateServiceTest {
     @Test
     fun changelogProvider_fallsBackToLatestKnownRelease() {
         val changelog = UpdateService.getChangelog("9.9.9")
-        assertThat(changelog.versionName).isEqualTo("1.5.0")
+        assertThat(changelog.versionName).isEqualTo("1.5.1")
     }
 
     @Test
